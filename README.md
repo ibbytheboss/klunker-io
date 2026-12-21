@@ -30,3 +30,4 @@ Stack: Three.js 0.160 + PeerJS vendored in vendor/, Socket.IO server, zero build
 - Server wall collision: input positions are resolved against map AABBs server-side (no walking through walls), plus speed/anti-teleport clamp, per-map spawns.
 - Verified locally with two Socket.IO clients: fake-claim shot ignored, headshot-by-ray applied 49 damage server-side (head clears the low wall the body ray hit), wall-blocked shot missed, teleport input rejected.
 - Visual pass: painted centre lanes + rooftop trim on both maps, lit-window skyline texture.
+- Map generation frozen deterministically (crate stacks no longer random): Depot 63 colliders, Lockdown 70 — `server/maps.json` dumped from the running client matches every load. Re-proven after freezing: headshot-by-ray 49 dmg server-side, fake victim/head claim ignored, teleport rejected, wall-blocked shot missed.

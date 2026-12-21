@@ -105,7 +105,7 @@ function buildDepot(){
   addBox(-26,0,-20,10,1.2,2,'concrete'); addBox(28,0,24,12,1.2,2,'concrete');
   // crate stacks / cover
   const crates=[[-8,0,8],[2,0,-6],[6,0,18],[-18,0,-2],[12,0,-22],[-30,0,22],[30,0,-26],[-28,0,-28],[2,0,30],[-12,0,28],[18,0,2],[-2,0,-16]];
-  for(const [x,,z] of crates){ addBox(x,0,z,2.4,2.4,2.4,'crate'); if(Math.random()<.6) addBox(x,2.4,z,2.4,2.4,2.4,'crate'); }
+  for(let ci=0;ci<crates.length;ci++){ const [x,,z]=crates[ci]; addBox(x,0,z,2.4,2.4,2.4,'crate'); if(ci%5<3) addBox(x,2.4,z,2.4,2.4,2.4,'crate'); }
   // stairs to central roof (steps as boxes)
   for(let i=0;i<6;i++) addBox(-24+i*2.2,0,-6,2.2,(i+1)*0.85,3,'metal');
   for(let i=0;i<5;i++) addBox(26-i*2.2,0,-20,2.2,(i+1)*1.1,3,'metal');
@@ -139,7 +139,7 @@ function buildLockdown(){
   addBox(16,0,18,10,2.6,3,'accent2'); addBox(16,2.6,18,10,2.6,3,'metal');
   addBox(28,0,10,3,2.6,10,'accent');
   const crates=[[-8,0,-8],[8,0,-8],[-8,0,12],[10,0,14],[-30,0,-6],[30,0,4],[-12,0,-24],[12,0,-26],[-32,0,32],[32,0,30],[6,0,-26],[-6,0,28]];
-  for(const [x,,z] of crates){ addBox(x,0,z,2.4,2.4,2.4,'crate'); if(Math.random()<.55) addBox(x,2.4,z,2.4,2.4,2.4,'crate'); }
+  for(let ci=0;ci<crates.length;ci++){ const [x,,z]=crates[ci]; addBox(x,0,z,2.4,2.4,2.4,'crate'); if(ci%5<3) addBox(x,2.4,z,2.4,2.4,2.4,'crate'); }
   addBox(-16,0,-18,8,1.4,2,'concrete'); addBox(16,0,26,8,1.4,2,'concrete');
   addBox(-28,0,0,2,1.4,10,'concrete'); addBox(28,0,-20,2,1.4,10,'concrete');
   for(const [x,z] of [[-34,-34],[34,-34],[-34,34],[34,34],[0,-34]]) { addBox(x,0,z,3,9,3,'metal'); addBox(x,9,z,4.4,0.6,4.4,'yellow'); }
