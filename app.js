@@ -706,7 +706,8 @@ addEventListener('touchend',e=>{ for(const t of e.changedTouches) if(touchLook&&
 
 // ---------- Authoritative Socket.IO mode (when a server URL is configured) ----------
 let authSock=null, authRoom='', authId=null;
-function serverURL(){ return (SETTINGS.server||'').trim() || new URLSearchParams(location.search).get('server') || ''; }
+const DEFAULT_SERVER='https://klunker-server.onrender.com';
+function serverURL(){ return new URLSearchParams(location.search).get('server') || (SETTINGS.server||'').trim() || DEFAULT_SERVER; }
 function ensureRemoteEnt(id,name){
   let ent=entities.find(e=>e.netId===id);
   if(!ent){ ent=makeEntity(name||'Guest',0x54a0ff,0xffd34d,'remote'); ent.netId=id; ent.targetPos=new THREE.Vector3(); ent.hp=100; spawnPoint(ent); }
@@ -727,7 +728,7 @@ function connectAuthoritative(code){
   authSock.on('shot',(m)=>{ if(m.from&&m.to) spawnTracer(new THREE.Vector3(...m.from),new THREE.Vector3(...m.to),0x7dd3ff);
     if(m.victimId===authId&&m.dmg){ const fake={id:-99,name:m.by||'Guest',weaponIdx:m.wi||0,kills:0}; damage(player,m.dmg,fake,!!m.head); sfx.hurt(); } });
   authSock.on('hitResult',(r)=>{ if(r&&r.hit){ showHitmarker(r.kill?'#ff4757':'#fff',!!r.kill); if(!r.kill)sfx.hit(); } });
-  authSock.on('connect_error',(e)=>{ setMp('Authoritative server unreachable ('+url+') — PeerJS/bots still work.'); });
+  authSock.on('connect_error',(e)=>{ setMp('Authoritative server unreachable ('+url+') — retry in a few seconds (free server may be waking), bots still work.'); });
   return true;
 }
 let authTickT=0;
@@ -1010,7 +1011,7 @@ if(new URLSearchParams(location.search).has('auto')){
     $('setSens').value=SETTINGS.sens; $('sensVal').textContent=(+SETTINGS.sens).toFixed(4);
     $('setFov').value=SETTINGS.fov; $('fovVal').textContent=Math.round(SETTINGS.fov)+'°';
     $('setDpr').value=String(SETTINGS.dpr); $('setShadows').checked=!!SETTINGS.shadows; $('setInvert').checked=!!SETTINGS.invertY;
-    $('setServer').value=SETTINGS.server||''; $('mapSelect').value=currentMap;
+    $('setServer').value=SETTINGS.server||DEFAULT_SERVER; $('mapSelect').value=currentMap;
   };
   apply();
   $('settingsBtn').onclick=()=>{ const b=$('settingsBox'); b.style.display=b.style.display==='block'?'none':'block'; apply(); };
@@ -1019,7 +1020,7 @@ if(new URLSearchParams(location.search).has('auto')){
   $('setDpr').onchange=e=>{ SETTINGS.dpr=+e.target.value; maxDPR=SETTINGS.dpr; renderer.setPixelRatio(Math.min(devicePixelRatio,maxDPR)); saveSettings(); };
   $('setShadows').onchange=e=>{ SETTINGS.shadows=e.target.checked; sun.castShadow=SETTINGS.shadows; saveSettings(); };
   $('setInvert').onchange=e=>{ SETTINGS.invertY=e.target.checked; saveSettings(); };
-  $('setServer').onchange=e=>{ SETTINGS.server=e.target.value.trim(); saveSettings(); setMp(SETTINGS.server?'Server saved — Create/Join room uses authoritative mode.':'Server cleared — PeerJS rooms.'); };
+  $('setServer').onchange=e=>{ SETTINGS.server=e.target.value.trim(); saveSettings(); setMp(SETTINGS.server?'Server saved — Create/Join room uses authoritative mode.':'Server cleared — default hosted server will be used.'); };
   $('mapSelect').onchange=e=>{
     const m=e.target.value; SETTINGS.map=m; saveSettings();
     buildMap(m);

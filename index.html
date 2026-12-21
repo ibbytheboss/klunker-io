@@ -71,8 +71,8 @@ kbd{background:#1e2a4d;border:1px solid #41538a;border-bottom-width:3px;border-r
 <select id="setDpr"><option value="1">1.0 — fastest</option><option value="1.25">1.25</option><option value="1.5">1.5</option><option value="1.75">1.75 — sharpest</option><option value="2">2.0 — max</option></select>
 <label class="chk"><input id="setShadows" type="checkbox"> Shadows</label>
 <label class="chk"><input id="setInvert" type="checkbox"> Invert Y (mouse)</label>
-<label>AUTHORITATIVE SERVER URL (optional)</label><input id="setServer" type="text" placeholder="wss://your-server… leave blank for PeerJS rooms">
-<div style="font-size:12px;color:#7e93d8;margin-top:8px">Settings save to this browser automatically. Server URL: run the server in <code>server/</code> (Fly.io/Render/Docker) and paste its wss:// address — rooms then run authoritative instead of peer-relayed.</div>
+<label>AUTHORITATIVE SERVER URL</label><input id="setServer" type="text" placeholder="https://klunker-server.onrender.com">
+<div style="font-size:12px;color:#7e93d8;margin-top:8px">Settings save to this browser automatically. Default: the hosted authoritative server at klunker-server.onrender.com — Create/Join room runs server-validated rooms. Paste another server URL here (or ?server=…) to override.</div>
 </div>
 <div id="mpStatus"></div>
 <div class="keys">
