@@ -22,6 +22,10 @@ EDGE=1 PORT=3001 npm start
 
 This runs the hosted protocol locally against an in-memory SQLite database. The hosted edition uses a Cloudflare Worker and D1. `npm run build` bundles client, artwork, fonts and server into `dist/server/index.js`. Bind a D1 database as `DB` and apply the ordered migrations in `drizzle/` before serving that build. The GitHub edition leaves hosting identity out of source control.
 
+## Multiplayer verification
+
+With a server running, execute `node scripts/smoke.js http://localhost:3000` or use port 3001 for the local edge service. The test creates its own room, connects eight clients, checks synchronized elimination and respawn, and disconnects. Use an instance you control.
+
 ## Controls
 
 | Action | Keyboard and mouse |
@@ -31,12 +35,15 @@ This runs the hosted protocol locally against an in-memory SQLite database. The 
 | Shoot and aim | Left and right mouse buttons |
 | Reload | R |
 | Slide and jump | Shift, then Space |
+| Directional dash | E, with a four-second recharge |
 | Auto-hop | Hold Space |
 | Scoreboard | Hold Tab |
 | Copy room invite | C |
 | Settings, loadout or leave | Escape |
 
 On touch devices, use the left stick to move and drag on the right to aim. Landscape orientation gives the widest view. Sensitivity, sound, resolution, player name, loadout and online career stats are stored in the current browser. Changing weapons during a game takes effect on respawn.
+
+Rooftop movement rewards combining slides, jumps and an air dash. The radar shows teammates and the last position of an enemy who fired during the previous second.
 
 ## Architecture
 

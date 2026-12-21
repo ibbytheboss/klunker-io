@@ -1,19 +1,37 @@
-import {build} from 'esbuild'
-import {readFile,writeFile,readdir,mkdir,cp} from 'node:fs/promises'
-const out='dist/server'
-await mkdir(out,{recursive:true})
-try{await cp('.openai','dist/.openai',{recursive:true})}catch(e){if(e.code!=='ENOENT')throw e}
-await cp('drizzle','dist/drizzle',{recursive:true})
-const mime={css:'text/css',html:'text/html',svg:'image/svg+xml',woff2:'font/woff2',webp:'image/webp'}
-const assets={}
-for(let f of await readdir('public')){
-  const path=f==='index.html'?'/':'/'+f
-  assets[path]=[mime[f.split('.').pop()],(await readFile('public/'+f)).toString('base64')]
+import { build } from 'esbuild'
+import { readFile, writeFile, readdir, mkdir, cp } from 'node:fs/promises'
+const out = 'dist/server'
+await mkdir(out, { recursive: true })
+try {
+  await cp('.openai', 'dist/.openai', { recursive: true })
+} catch (e) {
+  if (e.code !== 'ENOENT') throw e
 }
-const client=await build({entryPoints:['src/main.js'],bundle:true,format:'esm',minify:true,write:false,target:'es2022'})
-assets['/src/main.js']=['text/javascript',Buffer.from(client.outputFiles[0].contents).toString('base64')]
-const worker=await build({
-  stdin:{contents:`
+await cp('drizzle', 'dist/drizzle', { recursive: true })
+const mime = {
+  css: 'text/css',
+  html: 'text/html',
+  svg: 'image/svg+xml',
+  woff2: 'font/woff2',
+  webp: 'image/webp',
+}
+const assets = {}
+for (let f of await readdir('public')) {
+  const path = f === 'index.html' ? '/' : '/' + f
+  assets[path] = [mime[f.split('.').pop()], (await readFile('public/' + f)).toString('base64')]
+}
+const client = await build({
+  entryPoints: ['src/main.js'],
+  bundle: true,
+  format: 'esm',
+  minify: true,
+  write: false,
+  target: 'es2022',
+})
+assets['/src/main.js'] = ['text/javascript', Buffer.from(client.outputFiles[0].contents).toString('base64')]
+const worker = await build({
+  stdin: {
+    contents: `
   import {api} from './src/edge.js'
   const assets=${JSON.stringify(assets)}
   export default {
@@ -28,11 +46,19 @@ const worker=await build({
         'X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin'
       }})
     }
-  }`,resolveDir:process.cwd()},bundle:true,format:'esm',minify:true,write:false,target:'es2022'})
-await writeFile(out+'/index.js',worker.outputFiles[0].contents)
-const built=await import('../dist/server/index.js')
-for(let path of Object.keys(assets)){
-  const r=await built.default.fetch(new Request('https://localhost'+path))
-  if(r.status!==200||!(await r.arrayBuffer()).byteLength)throw Error('Missing asset '+path)
+  }`,
+    resolveDir: process.cwd(),
+  },
+  bundle: true,
+  format: 'esm',
+  minify: true,
+  write: false,
+  target: 'es2022',
+})
+await writeFile(out + '/index.js', worker.outputFiles[0].contents)
+const built = await import('../dist/server/index.js')
+for (let path of Object.keys(assets)) {
+  const r = await built.default.fetch(new Request('https://localhost' + path))
+  if (r.status !== 200 || !(await r.arrayBuffer()).byteLength) throw Error('Missing asset ' + path)
 }
-console.log('Verified',Object.keys(assets).length,'assets and Worker entry point')
+console.log('Verified', Object.keys(assets).length, 'assets and Worker entry point')
