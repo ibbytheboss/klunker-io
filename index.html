@@ -33,6 +33,11 @@ button{cursor:pointer;border:0;border-radius:12px;padding:13px 16px;font-weight:
 kbd{background:#1e2a4d;border:1px solid #41538a;border-bottom-width:3px;border-radius:6px;padding:1px 7px;color:#fff;font-family:inherit}
 #mpStatus{font-size:13px;color:#9fb4ff;margin-top:10px;min-height:18px}
 #roomBox{display:none}
+#settingsBox{display:none;margin-top:12px;background:rgba(8,12,28,.6);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:12px 14px}
+#settingsBox label{display:block;font-size:11px;letter-spacing:1.5px;color:#9fb4ff;margin-top:10px}
+#settingsBox input[type=range]{width:100%}
+#settingsBox select,#settingsBox input[type=text]{width:100%;padding:9px;border-radius:10px;border:1px solid #334;background:#0f1730;color:#fff;font-weight:700}
+.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:#c7d2ff;margin-top:10px;letter-spacing:0!important;text-transform:none}
 #pause{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:rgba(3,6,16,.55)}
 .badge{display:inline-block;background:#7CFF6B;color:#07130a;font-weight:900;border-radius:99px;padding:3px 10px;font-size:12px}
 @media(max-width:700px){.logo{font-size:40px}.keys{grid-template-columns:1fr}}
@@ -52,9 +57,23 @@ kbd{background:#1e2a4d;border:1px solid #41538a;border-bottom-width:3px;border-r
 <div class="sub">Krunker, rebuilt faster and prettier. Custom WebGL engine feel: tight bhop/slide movement, pooled tracers &amp; particles, procedural map, bots always on — plus real peer rooms.</div>
 <label style="font-size:12px;letter-spacing:2px;color:#9fb4ff">CALLSIGN</label>
 <input id="name" value="Ibby" maxlength="16">
-<div class="row"><button class="primary" id="playBtn">▶ Play now</button></div>
+<div class="row"><button class="primary" id="playBtn">▶ Play now</button><button class="ghost" id="settingsBtn" style="flex:0 0 130px">Settings</button></div>
+<div style="margin-top:12px"><label style="font-size:12px;letter-spacing:2px;color:#9fb4ff">MAP</label>
+<select id="mapSelect" style="width:100%;padding:11px;border-radius:12px;border:1px solid #334;background:#0f1730;color:#fff;font-weight:800;font-size:16px;margin-top:4px">
+<option value="depot">Depot — open blocks + containers</option>
+<option value="lockdown">Lockdown — fortress lanes + platforms</option></select></div>
 <div class="row"><button class="secondary" id="hostBtn">Create room</button><button class="ghost" id="joinBtn">Join room</button></div>
 <div id="roomBox" class="row"><input id="roomCode" placeholder="Room code e.g. KL-4821" style="flex:2;padding:12px;border-radius:12px;border:1px solid #334;background:#0f1730;color:#fff;font-weight:800;text-transform:uppercase"></div>
+<div id="settingsBox">
+<label>MOUSE SENSITIVITY <span id="sensVal" style="color:#fff"></span></label><input id="setSens" type="range" min="0.0006" max="0.006" step="0.0002">
+<label>FIELD OF VIEW <span id="fovVal" style="color:#fff"></span></label><input id="setFov" type="range" min="70" max="120" step="1">
+<label>RENDER RESOLUTION (MAX PIXEL RATIO)</label>
+<select id="setDpr"><option value="1">1.0 — fastest</option><option value="1.25">1.25</option><option value="1.5">1.5</option><option value="1.75">1.75 — sharpest</option><option value="2">2.0 — max</option></select>
+<label class="chk"><input id="setShadows" type="checkbox"> Shadows</label>
+<label class="chk"><input id="setInvert" type="checkbox"> Invert Y (mouse)</label>
+<label>AUTHORITATIVE SERVER URL (optional)</label><input id="setServer" type="text" placeholder="wss://your-server… leave blank for PeerJS rooms">
+<div style="font-size:12px;color:#7e93d8;margin-top:8px">Settings save to this browser automatically. Server URL: run the server in <code>server/</code> (Fly.io/Render/Docker) and paste its wss:// address — rooms then run authoritative instead of peer-relayed.</div>
+</div>
 <div id="mpStatus"></div>
 <div class="keys">
 <span><kbd>W A S D</kbd> move</span><span><kbd>Mouse</kbd> look · <kbd>Click</kbd> shoot</span>
@@ -65,6 +84,7 @@ kbd{background:#1e2a4d;border:1px solid #41538a;border-bottom-width:3px;border-r
 <div style="margin-top:14px;font-size:12px;color:#7e93d8">Desktop + mouse recommended. Share the room code with a friend — first player hosts, everyone else sees live positions &amp; shots.</div>
 </div></div>
 <script src="./vendor/peer.min.js"></script>
+<script src="./vendor/socket.io.min.js"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 <script type="module" src="./app.js"></script>
 </body></html>

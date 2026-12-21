@@ -3,7 +3,10 @@ import * as THREE from 'three';
 // ---------- Klunker engine: pooled FX, instanced map, deterministic controller ----------
 const canvas=document.getElementById('c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
+const SETTINGS=(()=>{ try{ return Object.assign({sens:0.0022,fov:90,dpr:1.75,shadows:true,invertY:false,map:'depot',server:''}, JSON.parse(localStorage.getItem('klunker.settings')||'{}')); }catch(e){ return {sens:0.0022,fov:90,dpr:1.75,shadows:true,invertY:false,map:'depot',server:''}; } })();
+function saveSettings(){ try{ localStorage.setItem('klunker.settings', JSON.stringify(SETTINGS)); }catch(e){} }
+let maxDPR=SETTINGS.dpr||1.75;
+renderer.setPixelRatio(Math.min(devicePixelRatio,maxDPR));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.12;
@@ -21,7 +24,7 @@ sun.position.set(45,70,25); sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);
 sun.shadow.camera.left=-55; sun.shadow.camera.right=55; sun.shadow.camera.top=55; sun.shadow.camera.bottom=-55;
 sun.shadow.camera.near=5; sun.shadow.camera.far=180; sun.shadow.bias=-0.0004;
-scene.add(sun); scene.add(sun.target);
+scene.add(sun); scene.add(sun.target); sun.castShadow=SETTINGS.shadows!==false;
 
 // procedural canvas textures (zero asset loads = instant)
 function tex(draw,size=256,rep=1){
@@ -58,6 +61,13 @@ const MAT={
 // ---------- Map: instanced by material, AABB colliders ----------
 const colliders=[]; // {min:Vector3,max:Vector3}
 const boxBuckets=new Map(); // mat -> [{p:Vector3,s:Vector3,ry}]
+const mapGroup=new THREE.Group(); scene.add(mapGroup);
+let currentMap=new URLSearchParams(location.search).get('map')||SETTINGS.map||'depot';
+if(currentMap!=='lockdown') currentMap='depot';
+function clearMap(){
+  colliders.length=0; boxBuckets.clear();
+  while(mapGroup.children.length){ const c=mapGroup.children.pop(); c.traverse(o=>{ if(o.geometry)o.geometry.dispose(); }); }
+}
 function addBox(cx,by,cz,sx,sy,sz,mat='concrete',ry=0,collide=true){
   // by = base Y (bottom). centre y = by+sy/2
   const p=new THREE.Vector3(cx,by+sy/2,cz), s=new THREE.Vector3(sx,sy,sz);
@@ -69,7 +79,16 @@ function addBox(cx,by,cz,sx,sy,sz,mat='concrete',ry=0,collide=true){
   }
   return {p,s};
 }
-function buildMap(){
+function buildMap(id){
+  currentMap = id==='lockdown' ? 'lockdown' : 'depot';
+  clearMap();
+  buildLayout(currentMap);
+}
+function buildLayout(which){
+  if(which==='depot'){ buildDepot(); } else { buildLockdown(); }
+  emitMapMeshes();
+}
+function buildDepot(){
   addBox(0,-1,0,84,1,84,'floor');                    // ground slab top y=0
   // perimeter walls
   const H=7,T=1.2,W=40;
@@ -95,6 +114,33 @@ function buildMap(){
   // low cover walls pattern
   addBox(-16,0,18,2,1.4,8,'concrete'); addBox(14,0,-28,8,1.4,2,'concrete');
   addBox(-6,0,-30,2,1.4,8,'concrete'); addBox(30,0,20,8,1.4,2,'concrete');
+}
+function buildLockdown(){
+  addBox(0,-1,0,84,1,84,'floor');
+  const H=7,T=1.2,W=40;
+  addBox(0,0,-W,84,H,T,'metal'); addBox(0,0,W,84,H,T,'metal');
+  addBox(-W,0,0,T,H,84,'metal'); addBox(W,0,0,T,H,84,'metal');
+  addBox(-25,0,-25,14,5,12,'concrete'); addBox(-25,5,-25,15,0.6,13,'accent2');
+  addBox(25,0,-25,14,5,12,'concrete'); addBox(25,5,-25,15,0.6,13,'accent');
+  addBox(-25,0,25,14,5,12,'concrete'); addBox(-25,5,25,15,0.6,13,'yellow');
+  addBox(25,0,25,14,5,12,'concrete'); addBox(25,5,25,15,0.6,13,'dark');
+  addBox(20,0,-10,16,4,14,'metal'); addBox(20,4,-10,17,0.6,15,'accent');
+  for(let i=0;i<5;i++) addBox(11-i*1.6,0,-10,1.6,(i+1)*0.8,4,'concrete');
+  addBox(-20,0,8,16,4,14,'metal'); addBox(-20,4,8,17,0.6,15,'accent2');
+  for(let i=0;i<5;i++) addBox(-11+i*1.6,0,8,1.6,(i+1)*0.8,4,'concrete');
+  addBox(-13,0,0,18,3.4,2,'concrete'); addBox(13,0,0,18,3.4,2,'concrete');
+  addBox(0,0,-16,2,3.4,16,'concrete');
+  addBox(-14,0,20,10,2.6,3,'accent'); addBox(-14,2.6,20,10,2.6,3,'metal');
+  addBox(-24,0,14,3,2.6,10,'accent2');
+  addBox(16,0,18,10,2.6,3,'accent2'); addBox(16,2.6,18,10,2.6,3,'metal');
+  addBox(28,0,10,3,2.6,10,'accent');
+  const crates=[[-8,0,-8],[8,0,-8],[-8,0,12],[10,0,14],[-30,0,-6],[30,0,4],[-12,0,-24],[12,0,-26],[-32,0,32],[32,0,30],[6,0,-26],[-6,0,28]];
+  for(const [x,,z] of crates){ addBox(x,0,z,2.4,2.4,2.4,'crate'); if(Math.random()<.55) addBox(x,2.4,z,2.4,2.4,2.4,'crate'); }
+  addBox(-16,0,-18,8,1.4,2,'concrete'); addBox(16,0,26,8,1.4,2,'concrete');
+  addBox(-28,0,0,2,1.4,10,'concrete'); addBox(28,0,-20,2,1.4,10,'concrete');
+  for(const [x,z] of [[-34,-34],[34,-34],[-34,34],[34,34],[0,-34]]) { addBox(x,0,z,3,9,3,'metal'); addBox(x,9,z,4.4,0.6,4.4,'yellow'); }
+}
+function emitMapMeshes(){
   // instanced meshes (1 draw call per material)
   const unit=new THREE.BoxGeometry(1,1,1);
   const m4=new THREE.Matrix4(), q=new THREE.Quaternion(), e=new THREE.Euler(), sc=new THREE.Vector3();
@@ -102,23 +148,23 @@ function buildMap(){
     const im=new THREE.InstancedMesh(unit,MAT[name],list.length);
     list.forEach((b,i)=>{ e.set(0,b.ry,0); q.setFromEuler(e); sc.copy(b.s);
       m4.compose(b.p,q,sc); im.setMatrixAt(i,m4); });
-    im.castShadow=true; im.receiveShadow=true; scene.add(im);
+    im.castShadow=true; im.receiveShadow=true; mapGroup.add(im);
   }
   // sky dome (gradient canvas) + distant sun sphere deco
   const skyTex=tex((g,s)=>{ const gr=g.createLinearGradient(0,0,0,s);
     gr.addColorStop(0,'#2f6fd6'); gr.addColorStop(.55,'#7db4ee'); gr.addColorStop(1,'#dcefff');
     g.fillStyle=gr; g.fillRect(0,0,s,s); },256,1);
   const sky=new THREE.Mesh(new THREE.SphereGeometry(220,24,12),new THREE.MeshBasicMaterial({map:skyTex,side:THREE.BackSide,fog:false}));
-  scene.add(sky);
+  mapGroup.add(sky);
   // light posts (emissive deco, no extra lights)
   const postMat=new THREE.MeshStandardMaterial({color:0x223044,roughness:.6,metalness:.5});
   const lampMat=new THREE.MeshStandardMaterial({color:0xfff6c9,emissive:0xffdf8a,emissiveIntensity:2.2});
   for(const [x,z] of [[-10,-10],[10,10],[-24,24],[24,-24],[0,0]]){
-    const post=new THREE.Mesh(new THREE.CylinderGeometry(.09,.12,4.4,8),postMat); post.position.set(x,2.2,z); post.castShadow=true; scene.add(post);
-    const lamp=new THREE.Mesh(new THREE.SphereGeometry(.32,10,8),lampMat); lamp.position.set(x,4.5,z); scene.add(lamp);
+    const post=new THREE.Mesh(new THREE.CylinderGeometry(.09,.12,4.4,8),postMat); post.position.set(x,2.2,z); post.castShadow=true; mapGroup.add(post);
+    const lamp=new THREE.Mesh(new THREE.SphereGeometry(.32,10,8),lampMat); lamp.position.set(x,4.5,z); mapGroup.add(lamp);
   }
 }
-buildMap();
+buildMap(currentMap);
 // distant skyline silhouettes + clouds (backdrop only, no colliders, no shadows)
 {
   const cityMat=new THREE.MeshStandardMaterial({color:0x7e97b8,roughness:1});
@@ -315,10 +361,17 @@ function makeEntity(name,colorHex,accentHex,kind){
   if(kind!=='player'){ ent.body=makeBodyMesh(colorHex,accentHex); scene.add(ent.body.group); drawHpBar(ent); }
   entities.push(ent); return ent;
 }
-const SPAWNS=[[-32,0,-32],[32,0,-32],[-32,0,32],[32,0,32],[0,0,-34],[0,0,34],[-34,0,0],[34,0,0],[0,0,0],[-20,0,0],[20,0,20]];
+const MAPS={
+ depot:{spawns:[[-32,0,-32],[32,0,-32],[-32,0,32],[32,0,32],[0,0,-34],[0,0,34],[-34,0,0],[34,0,0],[0,0,0],[-20,0,0],[20,0,20]],
+        waypoints:[[-30,-30],[30,-30],[-30,30],[30,30],[0,-24],[0,24],[-24,0],[24,0],[0,0],[-14,-12],[16,-14],[-22,10],[20,14],[8,4],[-8,8],[12,-22],[-18,-2],[2,-6],[6,18],[-12,28]]},
+ lockdown:{spawns:[[-32,0,-32],[32,0,-32],[-32,0,32],[32,0,32],[0,0,32],[0,0,-32],[-32,0,0],[32,0,0],[0,0,16],[0,0,-20]],
+        waypoints:[[-30,-30],[30,-30],[-30,30],[30,30],[0,18],[0,-18],[-18,0],[18,0],[0,0],[-24,10],[24,-10],[-10,-24],[10,24],[20,18],[-20,-18]]},
+};
+const SPAWNS=MAPS.depot.spawns;
 function spawnPoint(ent){
-  let best=SPAWNS[0],bd=-1;
-  for(const s of SPAWNS){ let md=1e9; for(const o of entities){ if(o!==ent&&o.alive) md=Math.min(md,o.pos.distanceTo(new THREE.Vector3(s[0],s[1],s[2]))); }
+  const spawnsForMap=MAPS[currentMap].spawns;
+  let best=spawnsForMap[0],bd=-1;
+  for(const s of spawnsForMap){ let md=1e9; for(const o of entities){ if(o!==ent&&o.alive) md=Math.min(md,o.pos.distanceTo(new THREE.Vector3(s[0],s[1],s[2]))); }
     if(md>bd){bd=md;best=s;} }
   ent.pos.set(best[0]+rnd(-1,1),best[1]+.1,best[2]+rnd(-1,1)); ent.vel.set(0,0,0);
   ent.hp=100; ent.alive=true; ent.ammo=WEAPONS[ent.weaponIdx].mag; ent.reloading=0; ent.cooldown=0;
@@ -458,7 +511,7 @@ const BOT_DEFS=[['Viper',0xe74c3c,0xff7847],['NoScope99',0x9b59b6,0xf2c94c],['ra
 const bots=BOT_DEFS.map(([n,c,a])=>{ const b=makeEntity(n,c,a,'bot'); b.weaponIdx=Math.random()<.5?0:(Math.random()<.7?1:2); b.ammo=WEAPONS[b.weaponIdx].mag; spawnPoint(b); return b; });
 
 // ---------- Bots AI (same controller) ----------
-const WAYPOINTS=[[-30,-30],[30,-30],[-30,30],[30,30],[0,-24],[0,24],[-24,0],[24,0],[0,0],[-14,-12],[16,-14],[-22,10],[20,14],[8,4],[-8,8],[12,-22],[-18,-2],[2,-6],[6,18],[-12,28]];
+function waypointsNow(){ return MAPS[currentMap].waypoints; }
 function botThink(bot,dt){
   const ai=bot.ai; ai.think-=dt;
   const inp={mx:0,mz:0,jump:false,crouch:false,sprint:false};
@@ -474,7 +527,7 @@ function botThink(bot,dt){
   if(ai.think<=0){
     ai.think=rnd(.25,.5);
     if(Math.random()<.22) ai.strafeDir*=-1;
-    if(!visTarget){ const wp=WAYPOINTS[Math.random()*WAYPOINTS.length|0]; ai.target.set(wp[0]+rnd(-3,3),0,wp[1]+rnd(-3,3)); }
+    if(!visTarget){ const wp=waypointsNow()[Math.random()*waypointsNow().length|0]; ai.target.set(wp[0]+rnd(-3,3),0,wp[1]+rnd(-3,3)); }
   }
   const dest=visTarget?visTarget.pos:ai.target;
   const dx=dest.x-bot.pos.x, dz=dest.z-bot.pos.z, dist=Math.hypot(dx,dz);
@@ -515,7 +568,7 @@ function botThink(bot,dt){
     bot.yaw+=THREE.MathUtils.clamp(d2,-3*dt,3*dt);
     const localF=1, localR=0;
     inp.mz = dist>1.2?1:0; inp.sprint=dist>14;
-    if(dist<2 && ai.think<=0){ const wp=WAYPOINTS[Math.random()*WAYPOINTS.length|0]; ai.target.set(wp[0],0,wp[1]); }
+    if(dist<2 && ai.think<=0){ const wp=waypointsNow()[Math.random()*waypointsNow().length|0]; ai.target.set(wp[0],0,wp[1]); }
     if(Math.random()<dt*0.35) inp.jump=true;
     if(bot.ammo<WEAPONS[bot.weaponIdx].mag*.4 && Math.random()<dt*.5) startReload(bot);
   }
@@ -594,7 +647,7 @@ function playerFire(){
 
 // ---------- Input ----------
 const keys={}; let mouseDown=false, scoped=false, recoilVel=0, pitchRecoil=0, gunKick=0, fovKick=0, bobT=0;
-let sens=0.0022, fovBase=90;
+let sens=SETTINGS.sens||0.0022, fovBase=SETTINGS.fov||90;
 addEventListener('keydown',e=>{ keys[e.code]=true;
   if(e.code==='Digit1') equip(0); if(e.code==='Digit2') equip(1); if(e.code==='Digit3') equip(2);
   if(e.code==='KeyR') startReload(player);
@@ -608,7 +661,7 @@ addEventListener('mousemove',e=>{
   if(document.pointerLockElement!==canvas||!player.alive&&false) return;
   if(document.pointerLockElement!==canvas) return;
   player.yaw-=e.movementX*sens*(scoped?.45:1);
-  player.pitch-=e.movementY*sens*(scoped?.45:1);
+  if(SETTINGS.invertY) player.pitch+=e.movementY*sens*(scoped?.45:1); else player.pitch-=e.movementY*sens*(scoped?.45:1);
   player.pitch=THREE.MathUtils.clamp(player.pitch,-1.45,1.45);
 });
 function equip(i){
@@ -641,6 +694,36 @@ let touchLook=null, touchFire=false;
 addEventListener('touchstart',e=>{ for(const t of e.changedTouches){ if(t.clientX>innerWidth*.5&&!touchLook) touchLook={id:t.identifier,x:t.clientX,y:t.clientY}; }},{passive:true});
 addEventListener('touchmove',e=>{ for(const t of e.changedTouches){ if(touchLook&&t.identifier===touchLook.id){ player.yaw-=(t.clientX-touchLook.x)*.005; player.pitch=THREE.MathUtils.clamp(player.pitch-(t.clientY-touchLook.y)*.005,-1.4,1.4); touchLook.x=t.clientX; touchLook.y=t.clientY; } }},{passive:true});
 addEventListener('touchend',e=>{ for(const t of e.changedTouches) if(touchLook&&t.identifier===touchLook.id) touchLook=null; },{passive:true});
+
+// ---------- Authoritative Socket.IO mode (when a server URL is configured) ----------
+let authSock=null, authRoom='', authId=null;
+function serverURL(){ return (SETTINGS.server||'').trim() || new URLSearchParams(location.search).get('server') || ''; }
+function ensureRemoteEnt(id,name){
+  let ent=entities.find(e=>e.netId===id);
+  if(!ent){ ent=makeEntity(name||'Guest',0x54a0ff,0xffd34d,'remote'); ent.netId=id; ent.targetPos=new THREE.Vector3(); ent.hp=100; spawnPoint(ent); }
+  else ent.name=name||ent.name;
+  return ent;
+}
+function connectAuthoritative(code){
+  const url=serverURL(); if(!url||typeof io==='undefined') return false;
+  try{ if(authSock) authSock.disconnect(); }catch(e){}
+  authSock=io(url,{transports:['websocket','polling']});
+  authSock.on('connect',()=>{ authId=authSock.id; authRoom=code; authSock.emit('join',{code,name:player.name}); setMp(`Authoritative room ${code} — server validates hits. Bots fill locally until they join.`); });
+  authSock.on('snap',(list)=>{ for(const q of list){ if(q.id===authId) { if(q.hp!==undefined && Math.abs(q.hp-player.hp)>0.5){ player.hp=q.hp; } continue; }
+    const ent=ensureRemoteEnt(q.id,q.name); ent.targetPos.set(q.x,q.y,q.z); ent.pos.lerp(ent.targetPos,.5);
+    ent.yaw=q.yaw; ent.pitch=q.pitch||0; ent.weaponIdx=q.wi||0; ent.crouch=!!q.cr;
+    if(q.hp!==undefined&&ent.hp!==q.hp){ ent.hp=q.hp; if(ent.body)drawHpBar(ent); }
+    ent.alive=q.alive!==false; if(ent.body) ent.body.group.visible=ent.alive; } });
+  authSock.on('roster',(list)=>{ setMp(`Authoritative room ${code}: ${list.length} player(s) connected`); });
+  authSock.on('shot',(m)=>{ if(m.from&&m.to) spawnTracer(new THREE.Vector3(...m.from),new THREE.Vector3(...m.to),0x7dd3ff);
+    if(m.victimId===authId&&m.dmg){ const fake={id:-99,name:m.by||'Guest',weaponIdx:m.wi||0,kills:0}; damage(player,m.dmg,fake,!!m.head); sfx.hurt(); } });
+  authSock.on('hitResult',(r)=>{ if(r&&r.hit){ showHitmarker(r.kill?'#ff4757':'#fff',!!r.kill); if(!r.kill)sfx.hit(); } });
+  authSock.on('connect_error',(e)=>{ setMp('Authoritative server unreachable ('+url+') — PeerJS/bots still work.'); });
+  return true;
+}
+let authTickT=0;
+function authTick(dt){ if(!authSock||!authSock.connected) return; authTickT-=dt; if(authTickT>0) return; authTickT=.05;
+  authSock.emit('input',{x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw,pitch:player.pitch,wi:player.weaponIdx,cr:player.crouch}); }
 
 // ---------- PeerJS multiplayer (host relays; bots fill every room) ----------
 let peer=null, myPeerId=null, roomCode='', isHost=false, hostConn=null, guestConns=new Map(), netId='host-'+Math.random().toString(36).slice(2,7);
@@ -690,13 +773,20 @@ function broadcast(obj){
   else if(hostConn){ try{hostConn.send(obj);}catch(e){} }
 }
 function netShoot(from,to,victimId,head){
+  if(authSock&&authSock.connected){
+    const v=victimId>0?entities.find(e=>e.id===victimId):null;
+    authSock.emit('shot',{from:from.toArray(),to:to.toArray(),victimId:v?(v.netId==='host-pending'?null:v.netId):null,wi:player.weaponIdx,head:!!head,map:currentMap});
+    return;
+  }
   if(!peer) return;
   let victimNid=null,dmg=0;
   if(victimId>0){ const v=entities.find(e=>e.id===victimId); if(v){ victimNid=v.netId||null; const w=WEAPONS[player.weaponIdx]; dmg=w.dmg*(head?2.1:1)*(v.kind==='remote'?1:0); } }
   broadcast({t:'shot',nid:netId,by:player.name,wi:player.weaponIdx,from:from.toArray(),to:to.toArray(),victimNid,dmg,head});
 }
 function hostRoom(){
-  roomCode=genCode(); isHost=true; setMp(`Creating room ${roomCode}…`);
+  roomCode=genCode(); isHost=true;
+  if(serverURL()&&connectAuthoritative(roomCode)){ document.getElementById('roomCode').value=roomCode; return; }
+  setMp(`Creating peer room ${roomCode}…`);
   const p=initPeer('klunker-'+roomCode.toLowerCase());
   if(!p) return;
   p.on('open',id=>{ myPeerId=id; document.getElementById('roomCode').value=roomCode; setMp(`Room ${roomCode} live — share it. Friends joining appear as players. (Bots fill the rest.)`); feed(`Room <b>${roomCode}</b> created`); });
@@ -717,6 +807,7 @@ function hostRoom(){
 function joinRoom(code){
   code=(code||'').trim().toUpperCase(); if(!code){ setMp('Enter a room code first.'); return; }
   roomCode=code; isHost=false;
+  if(serverURL()&&connectAuthoritative(code)) return;
   const p=initPeer('klunker-guest-'+Math.random().toString(36).slice(2,9));
   if(!p) return;
   p.on('open',()=>{
@@ -730,6 +821,7 @@ function joinRoom(code){
   p.on('error',e=>setMp('Join error: '+e.type));
 }
 function netTick(dt){
+  if(authSock&&authSock.connected){ authTick(dt); return; }
   if(!peer) return;
   netTimer-=dt; if(netTimer>0) return; netTimer=0.066;
   broadcast({t:'state',nid:netId,name:player.name,pos:player.pos.toArray(),yaw:player.yaw,pitch:player.pitch,wi:player.weaponIdx,cr:player.crouch,hp:Math.round(player.hp),alive:player.alive});
@@ -775,6 +867,7 @@ let started=false, autoMode=false, fpsFrames=0, fpsTime=0, fpsShown=60;
 const menuEl=document.getElementById('menu'), pauseEl=document.getElementById('pause');
 function startGame(){
   audio(); started=true; document.body.classList.add('playing'); menuEl.style.display='none'; pauseEl.style.display='none';
+  sens=SETTINGS.sens||sens; fovBase=SETTINGS.fov||fovBase;
   const nm=(document.getElementById('name').value||'Ibby').trim()||'Ibby';
   player.name=nm.toUpperCase().slice(0,16); pnameEl.textContent=player.name;
   // broadcast hello with new name
@@ -806,7 +899,7 @@ function animate(){
     fpsEl.textContent=`${fpsShown} FPS`;
     const pr=renderer.getPixelRatio();
     if(fpsShown<45&&pr>1){ renderer.setPixelRatio(Math.max(1,pr-.25)); }
-    else if(fpsShown>58&&pr<Math.min(devicePixelRatio,1.75)){ renderer.setPixelRatio(Math.min(Math.min(devicePixelRatio,1.75),pr+.25)); }
+    else if(fpsShown>58&&pr<Math.min(devicePixelRatio,maxDPR)){ renderer.setPixelRatio(Math.min(Math.min(devicePixelRatio,maxDPR),pr+.25)); }
   }
   const now=performance.now();
   // respawns
@@ -901,6 +994,33 @@ if(new URLSearchParams(location.search).has('auto')){
   startGame();
   setTimeout(()=>{ playerFire(); },400);
 }
+// ---------- Settings + map UI ----------
+(function wireSettings(){
+  const $=id=>document.getElementById(id);
+  const apply=()=>{
+    $('setSens').value=SETTINGS.sens; $('sensVal').textContent=(+SETTINGS.sens).toFixed(4);
+    $('setFov').value=SETTINGS.fov; $('fovVal').textContent=Math.round(SETTINGS.fov)+'°';
+    $('setDpr').value=String(SETTINGS.dpr); $('setShadows').checked=!!SETTINGS.shadows; $('setInvert').checked=!!SETTINGS.invertY;
+    $('setServer').value=SETTINGS.server||''; $('mapSelect').value=currentMap;
+  };
+  apply();
+  $('settingsBtn').onclick=()=>{ const b=$('settingsBox'); b.style.display=b.style.display==='block'?'none':'block'; apply(); };
+  $('setSens').oninput=e=>{ SETTINGS.sens=+e.target.value; sens=SETTINGS.sens; $('sensVal').textContent=SETTINGS.sens.toFixed(4); saveSettings(); };
+  $('setFov').oninput=e=>{ SETTINGS.fov=+e.target.value; fovBase=SETTINGS.fov; $('fovVal').textContent=Math.round(SETTINGS.fov)+'°'; saveSettings(); };
+  $('setDpr').onchange=e=>{ SETTINGS.dpr=+e.target.value; maxDPR=SETTINGS.dpr; renderer.setPixelRatio(Math.min(devicePixelRatio,maxDPR)); saveSettings(); };
+  $('setShadows').onchange=e=>{ SETTINGS.shadows=e.target.checked; sun.castShadow=SETTINGS.shadows; saveSettings(); };
+  $('setInvert').onchange=e=>{ SETTINGS.invertY=e.target.checked; saveSettings(); };
+  $('setServer').onchange=e=>{ SETTINGS.server=e.target.value.trim(); saveSettings(); setMp(SETTINGS.server?'Server saved — Create/Join room uses authoritative mode.':'Server cleared — PeerJS rooms.'); };
+  $('mapSelect').onchange=e=>{
+    const m=e.target.value; SETTINGS.map=m; saveSettings();
+    buildMap(m);
+    for(const ent of entities) spawnPoint(ent);
+    spawnPoint(player);
+    const wp=waypointsNow(); for(const b of bots){ const t=wp[Math.random()*wp.length|0]; b.ai.target.set(t[0],0,t[1]); }
+    feed(`Map <b>${m==='lockdown'?'Lockdown':'Depot'}</b> loaded`);
+    if(authSock&&authSock.connected) authSock.emit('join',{code:authRoom||roomCode||'public',name:player.name});
+  };
+})();
 animate();
 
 // ---------- Self-test (?selftest=1): deterministic movement + combat, results in DOM ----------
@@ -945,10 +1065,20 @@ if(new URLSearchParams(location.search).has('selftest')){
   out.losClearOpen=losClear(new THREE.Vector3(0,1.5,20),new THREE.Vector3(0,1.1,0));
   out.losBlockedByWall=losClear(new THREE.Vector3(0,1.5,-39),new THREE.Vector3(0,1.1,-30));
   out.drawCallsApprox='instanced-by-material';
-  out.ok = out.groundSpeed>5 && out.bhopMaxSpeed>=5.5 && out.combat.shots>=3 && out.combat.botHp<100;
+  // 6) second map builds with colliders + lane stays clear of tall boxes
+  const beforeColliders=colliders.length;
+  buildMap('lockdown');
+  out.maps={lockdownColliders:colliders.length, spawns:MAPS.lockdown.spawns.length, waypoints:MAPS.lockdown.waypoints.length,
+    laneClear: colliders.every(b=> !(b.min.x<3.4&&b.max.x>-3.4&&b.min.z>-2&&b.max.z<24&&b.max.y>2.5))};
+  buildMap('depot');
+  out.maps.depotColliders=colliders.length; out.maps.restored=currentMap;
+  // 7) settings persist shape
+  out.settings={sens:SETTINGS.sens,fov:SETTINGS.fov,dpr:SETTINGS.dpr,shadows:SETTINGS.shadows,server:serverURL()};
+  out.authClientLoaded=typeof io!=='undefined';
+  out.ok = out.groundSpeed>5 && out.bhopMaxSpeed>=5.5 && out.combat.shots>=3 && out.combat.botHp<100 && out.maps.lockdownColliders>20 && out.maps.laneClear && out.maps.restored==='depot' && out.authClientLoaded;
   const pre=document.createElement('pre'); pre.id='selftest'; pre.textContent='SELFTEST '+JSON.stringify(out);
   document.body.appendChild(pre);
   document.title='SELFTEST '+(out.ok?'PASS':'FAIL');
 }
 
-window.__klunker={player,bots,entities,camera,scene,startGame,playerFire,stepEntity,THREE};
+window.__klunker={player,bots,entities,camera,scene,startGame,playerFire,stepEntity,buildMap,SETTINGS,serverURL,connectAuthoritative,get authSock(){return authSock},damage,THREE};

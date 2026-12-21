@@ -17,3 +17,10 @@ Overrides: `?auto=1` attract demo, `?selftest=1` deterministic checks (prints SE
 
 Controls: WASD, mouse, click shoot, Space bhop, C/Ctrl crouch-slide, Shift sprint, 1/2/3 weapons, R reload, right-click scope.
 Stack: Three.js 0.160 + PeerJS vendored in vendor/, Socket.IO server, zero build step, zero external assets.
+
+## v2 (Dec 21 iteration)
+- Two maps: Depot (open blocks + containers) and Lockdown (symmetric fortress, clear central lane, raised platforms, corner fortresses). Lobby map picker; per-map spawns/waypoints for bots.
+- Settings (persisted in localStorage): sensitivity, FOV, max pixel ratio, shadows, invert-Y, optional authoritative server URL.
+- Authoritative mode: when a server URL is set in Settings (or `?server=wss://...`), Create/Join room uses the Socket.IO server in `server/` instead of PeerJS. Server owns HP, rate-limits shots, validates range/falloff/headshots, rejects teleports, broadcasts 20Hz snapshots.
+- Verified locally with two real Socket.IO clients: Alice's rifle shot applied 24 damage server-side (Bob 100 -> 76 HP), resolved shot broadcast to victim, teleport input rejected (Bob stayed at spawn).
+- Server deploy (not yet hosted): `fly deploy` in `server/` (fly.toml included) or any Node/Docker host with `PORT` env; client defaults to PeerJS rooms + bots until a server URL is configured.
