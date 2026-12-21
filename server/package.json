@@ -1,0 +1,11 @@
+{
+  "name": "klunker-server",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Authoritative klunker.io multiplayer server (Socket.IO, 20Hz rooms, bots fill). Deploy on Fly.io/Render/any Node host.",
+  "main": "server.mjs",
+  "scripts": { "start": "node server.mjs", "dev": "node server.mjs" },
+  "dependencies": { "socket.io": "^4.7.5" },
+  "engines": { "node": ">=18" }
+}
