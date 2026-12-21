@@ -67,7 +67,7 @@ io.on('connection', (socket) => {
   socket.on('join', ({code='public', name='Player', map='depot'}={}) => {
     code = String(code).toUpperCase().slice(0,16); myRoom = code;
     const r = room(code);
-    if (map==='lockdown'||map==='depot') r.map = map;
+    if (map==='lockdown'||map==='depot'||map==='docks') r.map = map;
     const prev = r.players.get(socket.id);
     if (!prev) {
       const sp = pickSpawn(r, null);
@@ -89,7 +89,7 @@ io.on('connection', (socket) => {
   });
   socket.on('shot', (msg={}) => {
     if(!myRoom) return; const r = rooms.get(myRoom); const shooter = r?.players.get(socket.id); if(!shooter || !shooter.alive) return;
-    if (msg.map==='lockdown'||msg.map==='depot') r.map = msg.map;
+    if (msg.map==='lockdown'||msg.map==='depot'||msg.map==='docks') r.map = msg.map;
     const wi = [0,1,2].includes(msg.wi)?msg.wi:shooter.wi; const W = WEAPONS[wi];
     const now = Date.now();
     if (now - shooter.lastShot < W.interval*0.8) return; // rate limit: silent drop, no hitResult
