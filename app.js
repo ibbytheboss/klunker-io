@@ -114,6 +114,10 @@ function buildDepot(){
   // low cover walls pattern
   addBox(-16,0,18,2,1.4,8,'concrete'); addBox(14,0,-28,8,1.4,2,'concrete');
   addBox(-6,0,-30,2,1.4,8,'concrete'); addBox(30,0,20,8,1.4,2,'concrete');
+  // visual pass: centre-lane paint + rooftop trim (deco only, no colliders)
+  for(let z=-36;z<=36;z+=6) addBox(0,0.02,z,1.1,0.04,3,'yellow',0,false);
+  for(let x=-36;x<=36;x+=6) addBox(x,0.02,0,3,0.04,0.7,'white',0,false);
+  addBox(-14,5.6,-12,15.4,0.25,13.4,'accent',0,false); addBox(16,7.6,-14,13.4,0.25,11.4,'accent2',0,false);
 }
 function buildLockdown(){
   addBox(0,-1,0,84,1,84,'floor');
@@ -139,6 +143,8 @@ function buildLockdown(){
   addBox(-16,0,-18,8,1.4,2,'concrete'); addBox(16,0,26,8,1.4,2,'concrete');
   addBox(-28,0,0,2,1.4,10,'concrete'); addBox(28,0,-20,2,1.4,10,'concrete');
   for(const [x,z] of [[-34,-34],[34,-34],[-34,34],[34,34],[0,-34]]) { addBox(x,0,z,3,9,3,'metal'); addBox(x,9,z,4.4,0.6,4.4,'yellow'); }
+  // visual pass: teal centre-lane paint (deco only)
+  for(let z=-32;z<=32;z+=5) addBox(0,0.02,z,1.4,0.04,2.6,'accent2',0,false);
 }
 function emitMapMeshes(){
   // instanced meshes (1 draw call per material)
@@ -167,7 +173,9 @@ function emitMapMeshes(){
 buildMap(currentMap);
 // distant skyline silhouettes + clouds (backdrop only, no colliders, no shadows)
 {
-  const cityMat=new THREE.MeshStandardMaterial({color:0x7e97b8,roughness:1});
+  const cityTex=tex((g,sz)=>{ g.fillStyle='#8fa8c4'; g.fillRect(0,0,sz,sz);
+    for(let y=8;y<sz;y+=16) for(let x=6;x<sz;x+=14){ g.fillStyle=Math.random()<.45?'rgba(255,230,160,.95)':'rgba(40,60,90,.8)'; g.fillRect(x,y,8,10); } },256,1);
+  const cityMat=new THREE.MeshStandardMaterial({map:cityTex,roughness:1});
   const cityGeo=new THREE.BoxGeometry(1,1,1);
   const spots=[];
   for(let i=0;i<26;i++){ const a=i/26*Math.PI*2+rnd(-.06,.06); const r=rnd(78,120);
@@ -633,14 +641,15 @@ function playerFire(){
   muzzleLight.position.copy(tip); muzzleLight.intensity=22;
   sfx.shoot(player.weaponIdx);
   burst(hit.point,hit.ent?0xff4d5e:0xd8c9a8,hit.ent?7:5,2.4,.35,6);
-  if(hit.ent){
+  const authRemote = authSock&&authSock.connected&&hit.ent&&hit.ent.kind==='remote';
+  if(hit.ent&&!authRemote){
     const fall=1-((1-w.falloff)*Math.min(1,hit.t/90));
     const dmg=w.dmg*(hit.head?2.1:1)*fall;
     const wasAlive=hit.ent.alive, hpBefore=hit.ent.hp;
     damage(hit.ent,dmg,player,hit.head);
     if(wasAlive&&hit.ent.hp<hpBefore){ showHitmarker(hit.ent.alive?'#fff':'#ff4757',!hit.ent.alive); if(hit.ent.alive) sfx.hit(); }
   }
-  netShoot(tip,hit.point,hit.ent?hit.ent.id:-1,hit.head);
+  netShoot(tip,hit.point,hit.ent?hit.ent.id:-1,hit.head,origin,dir);
   if(player.ammo===0) startReload(player);
   updateAmmoHUD();
 }
@@ -708,7 +717,7 @@ function connectAuthoritative(code){
   const url=serverURL(); if(!url||typeof io==='undefined') return false;
   try{ if(authSock) authSock.disconnect(); }catch(e){}
   authSock=io(url,{transports:['websocket','polling']});
-  authSock.on('connect',()=>{ authId=authSock.id; authRoom=code; authSock.emit('join',{code,name:player.name}); setMp(`Authoritative room ${code} — server validates hits. Bots fill locally until they join.`); });
+  authSock.on('connect',()=>{ authId=authSock.id; authRoom=code; authSock.emit('join',{code,name:player.name,map:currentMap}); setMp(`Authoritative room ${code} — server validates hits. Bots fill locally until they join.`); });
   authSock.on('snap',(list)=>{ for(const q of list){ if(q.id===authId) { if(q.hp!==undefined && Math.abs(q.hp-player.hp)>0.5){ player.hp=q.hp; } continue; }
     const ent=ensureRemoteEnt(q.id,q.name); ent.targetPos.set(q.x,q.y,q.z); ent.pos.lerp(ent.targetPos,.5);
     ent.yaw=q.yaw; ent.pitch=q.pitch||0; ent.weaponIdx=q.wi||0; ent.crouch=!!q.cr;
@@ -772,10 +781,10 @@ function broadcast(obj){
   if(isHost){ for(const [,c] of guestConns){ try{c.conn.open&&c.conn.send(obj);}catch(e){} } }
   else if(hostConn){ try{hostConn.send(obj);}catch(e){} }
 }
-function netShoot(from,to,victimId,head){
+function netShoot(from,to,victimId,head,origin,dir){
   if(authSock&&authSock.connected){
-    const v=victimId>0?entities.find(e=>e.id===victimId):null;
-    authSock.emit('shot',{from:from.toArray(),to:to.toArray(),victimId:v?(v.netId==='host-pending'?null:v.netId):null,wi:player.weaponIdx,head:!!head,map:currentMap});
+    // Authoritative: client sends ONLY the shot ray (origin+dir). Server raycasts victims/walls and decides victim, headshot and damage.
+    authSock.emit('shot',{origin:origin?origin.toArray():null,dir:dir?dir.toArray():null,from:from.toArray(),to:to.toArray(),wi:player.weaponIdx,map:currentMap});
     return;
   }
   if(!peer) return;
@@ -1018,7 +1027,7 @@ if(new URLSearchParams(location.search).has('auto')){
     spawnPoint(player);
     const wp=waypointsNow(); for(const b of bots){ const t=wp[Math.random()*wp.length|0]; b.ai.target.set(t[0],0,t[1]); }
     feed(`Map <b>${m==='lockdown'?'Lockdown':'Depot'}</b> loaded`);
-    if(authSock&&authSock.connected) authSock.emit('join',{code:authRoom||roomCode||'public',name:player.name});
+    if(authSock&&authSock.connected) authSock.emit('join',{code:authRoom||roomCode||'public',name:player.name,map:currentMap});
   };
 })();
 animate();
@@ -1081,4 +1090,4 @@ if(new URLSearchParams(location.search).has('selftest')){
   document.title='SELFTEST '+(out.ok?'PASS':'FAIL');
 }
 
-window.__klunker={player,bots,entities,camera,scene,startGame,playerFire,stepEntity,buildMap,SETTINGS,serverURL,connectAuthoritative,get authSock(){return authSock},damage,THREE};
+window.__klunker={player,bots,entities,camera,scene,startGame,playerFire,stepEntity,buildMap,SETTINGS,serverURL,connectAuthoritative,get authSock(){return authSock},damage,colliders,MAPS,get currentMap(){return currentMap},THREE};
