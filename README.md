@@ -11,7 +11,7 @@ Overrides: `?auto=1` attract demo, `?selftest=1` deterministic checks (prints SE
 - Movement: Quake-style friction/acceleration, bunny-hop momentum, crouch-slide boosts, coyote time + jump buffering.
 - Guns: Rifle auto, SMG rapid, Sniper scoped (right-click). Recoil, tracers, hitmarkers, killfeed, reload animation.
 - 7 bots running the same controller (waypoints, LOS, reaction-delayed aim). Arena never empty.
-- Multiplayer now: PeerJS rooms (Create room -> share KL-#### code -> Join room). Bots fill every room.
+- Multiplayer now: hosted authoritative rooms by default (Create room -> share KL-#### code -> Join room) on `klunker-server.onrender.com`. Bots fill every room locally.
 - Authoritative server in `server/` (Node + Socket.IO, 20Hz snapshots, clamped inputs, /health, Dockerfile + fly.toml for Fly.io).
 - HUD: health/ammo, crosshair, hitmarker, killfeed, minimap, FPS counter.
 
@@ -23,7 +23,7 @@ Stack: Three.js 0.160 + PeerJS vendored in vendor/, Socket.IO server, zero build
 - Settings (persisted in localStorage): sensitivity, FOV, max pixel ratio, shadows, invert-Y, optional authoritative server URL.
 - Authoritative mode: when a server URL is set in Settings (or `?server=wss://...`), Create/Join room uses the Socket.IO server in `server/` instead of PeerJS. Server owns HP, rate-limits shots, validates range/falloff/headshots, rejects teleports, broadcasts 20Hz snapshots.
 - Verified locally with two real Socket.IO clients: Alice's rifle shot applied 24 damage server-side (Bob 100 -> 76 HP), resolved shot broadcast to victim, teleport input rejected (Bob stayed at spawn).
-- Server deploy (not yet hosted): `fly deploy` in `server/` (fly.toml included) or any Node/Docker host with `PORT` env; client defaults to PeerJS rooms + bots until a server URL is configured.
+- Server deploy: hosted on Render as `klunker-server` (`/health` -> `klunker-authoritative-v3`); client defaults to it. Redeploy with Docker/`fly.toml` in `server/` or any Node host with `PORT` env. PeerJS code remains only as legacy fallback history.
 
 ## v3 (Dec 21, second iteration after independent review)
 - Server-decided hits: client sends only shot rays (origin+direction). Server raycasts the exported map AABBs (`server/maps.json`, dumped from the running client) and victim head/body spheres, decides victim/headshot/damage itself, and ignores client victim/head claims. Origin must be near the shooter's server eye.
