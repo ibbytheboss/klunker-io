@@ -14,6 +14,7 @@ Overrides: `?auto=1` attract demo, `?selftest=1` deterministic checks (prints SE
 - Multiplayer now: hosted authoritative rooms by default (Create room -> share KL-#### code -> Join room) on `klunker-server.onrender.com`. Bots fill every room locally.
 - Authoritative server in `server/` (Node + Socket.IO, 20Hz snapshots, clamped inputs, /health, Dockerfile + fly.toml for Fly.io).
 - HUD: health/ammo, crosshair, hitmarker, killfeed, minimap, FPS counter, Tab scoreboard (server kills/deaths in authoritative rooms, bots locally).
+- Server bots (v5): the authoritative server simulates up to 7 bots per room (waypoint roaming, LOS combat, same server-decided damage), filling every room to 8 players. The client pauses its local bots while connected so nobody is duplicated.
 - Wake UX: while the free Render server wakes (up to ~50s after idle) the lobby status counts up instead of looking stuck; bots remain playable.
 - Body-ray note: server tests head sphere first only as nearest-hit candidate, otherwise body sphere — a miss means wall occlusion, rate-limit drop or target moved; head-by-ray damage is server-computed.
 
