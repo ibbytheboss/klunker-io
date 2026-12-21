@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>klunker.io — a better Krunker</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#0b1020;font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;color:#fff}
+#c{position:fixed;inset:0;display:block}
+.hud{position:fixed;pointer-events:none;z-index:5;opacity:0;transition:opacity .3s}body.playing .hud{opacity:1}
+#cross{left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%)}
+#cross i{position:absolute;background:#7CFF6B;box-shadow:0 0 6px #000}
+#cross i:nth-child(1){left:12px;top:0;width:2px;height:7px}#cross i:nth-child(2){left:12px;bottom:0;width:2px;height:7px}
+#cross i:nth-child(3){top:12px;left:0;height:2px;width:7px}#cross i:nth-child(4){top:12px;right:0;height:2px;width:7px}
+#hit{left:50%;top:50%;transform:translate(-50%,-50%);font-size:28px;font-weight:900;color:#ff4757;opacity:0}
+#bottomLeft{left:22px;bottom:22px;background:rgba(8,12,28,.55);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:10px 14px;backdrop-filter:blur(6px)}
+#hpBarWrap{width:210px;height:10px;background:#222;border-radius:99px;overflow:hidden;margin-top:4px}
+#hpBar{height:100%;width:100%;background:linear-gradient(90deg,#37e08b,#b6ff5e)}
+#ammoBox{right:22px;bottom:22px;text-align:right;background:rgba(8,12,28,.55);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:10px 16px;backdrop-filter:blur(6px)}
+#ammo{font-size:34px;font-weight:900;line-height:1}
+#feed{right:22px;top:18px;text-align:right;font-size:13px;font-weight:700;text-shadow:0 1px 4px #000}
+#feed div{background:rgba(0,0,0,.38);padding:5px 9px;border-radius:8px;margin-bottom:5px}
+#minimap{left:20px;top:18px;border-radius:14px;border:1px solid rgba(255,255,255,.2);background:rgba(5,10,24,.72)}
+#score{left:50%;top:14px;transform:translateX(-50%);background:rgba(8,12,28,.55);padding:6px 14px;border-radius:99px;font-weight:800;border:1px solid rgba(255,255,255,.14)}
+#menu{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:radial-gradient(1000px 600px at 50% 20%,rgba(59,130,246,.35),transparent 60%),linear-gradient(rgba(4,8,20,.55),rgba(4,8,20,.82));backdrop-filter:blur(3px)}
+.card{width:min(640px,92vw);background:rgba(10,16,34,.92);border:1px solid rgba(255,255,255,.16);border-radius:24px;padding:28px;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.logo{font-size:56px;font-weight:1000;letter-spacing:-2px;line-height:.95}.logo span{color:#7CFF6B}
+.sub{color:#b9c6ff;margin:8px 0 18px}
+input,button,select{font:inherit}
+#name{width:100%;padding:13px 15px;border-radius:12px;border:1px solid #334;background:#0f1730;color:#fff;font-size:18px;font-weight:700}
+.row{display:flex;gap:10px;margin-top:10px}.row>*{flex:1}
+button{cursor:pointer;border:0;border-radius:12px;padding:13px 16px;font-weight:900}
+.primary{background:#7CFF6B;color:#07130a;font-size:18px}.primary:hover{filter:brightness(1.08)}
+.secondary{background:#233056;color:#fff}.ghost{background:transparent;border:1px solid #3a4a7a;color:#cfe0ff}
+.keys{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;margin-top:16px;color:#c7d2ff;font-size:13px}
+kbd{background:#1e2a4d;border:1px solid #41538a;border-bottom-width:3px;border-radius:6px;padding:1px 7px;color:#fff;font-family:inherit}
+#mpStatus{font-size:13px;color:#9fb4ff;margin-top:10px;min-height:18px}
+#roomBox{display:none}
+#pause{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:rgba(3,6,16,.55)}
+.badge{display:inline-block;background:#7CFF6B;color:#07130a;font-weight:900;border-radius:99px;padding:3px 10px;font-size:12px}
+@media(max-width:700px){.logo{font-size:40px}.keys{grid-template-columns:1fr}}
+</style></head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud" id="minimapWrap"><canvas id="minimap" width="150" height="150"></canvas></div>
+<div class="hud" id="score">YOU 0 · BEST 0</div>
+<div class="hud" id="feed"></div>
+<div class="hud" id="cross"><i></i><i></i><i></i><i></i></div>
+<div class="hud" id="hit">✕</div>
+<div class="hud" id="bottomLeft"><span class="badge" id="pname">YOU</span> <b id="hpText">100 HP</b><div id="hpBarWrap"><div id="hpBar"></div></div><div style="font-size:11px;color:#b9c6ff;margin-top:5px" id="fps">— FPS</div></div>
+<div class="hud" id="ammoBox"><div style="font-size:11px;letter-spacing:2px;color:#9fb4ff" id="wname">RIFLE · AUTO</div><div id="ammo">30 <span style="font-size:16px;color:#8fa3e8">/ ∞</span></div><div style="font-size:11px;color:#8fa3e8" id="reloadHint">R reload · 1/2/3 weapons</div></div>
+<div id="pause"><div class="card" style="width:min(420px,92vw);text-align:center"><div class="logo" style="font-size:36px">PAUSED</div><p class="sub">Click to jump back in. Your bots kept fighting.</p><button class="primary" id="resumeBtn" style="width:100%">Resume</button></div></div>
+<div id="menu"><div class="card">
+<div class="logo">klunker<span>.io</span></div>
+<div class="sub">Krunker, rebuilt faster and prettier. Custom WebGL engine feel: tight bhop/slide movement, pooled tracers &amp; particles, procedural map, bots always on — plus real peer rooms.</div>
+<label style="font-size:12px;letter-spacing:2px;color:#9fb4ff">CALLSIGN</label>
+<input id="name" value="Ibby" maxlength="16">
+<div class="row"><button class="primary" id="playBtn">▶ Play now</button></div>
+<div class="row"><button class="secondary" id="hostBtn">Create room</button><button class="ghost" id="joinBtn">Join room</button></div>
+<div id="roomBox" class="row"><input id="roomCode" placeholder="Room code e.g. KL-4821" style="flex:2;padding:12px;border-radius:12px;border:1px solid #334;background:#0f1730;color:#fff;font-weight:800;text-transform:uppercase"></div>
+<div id="mpStatus"></div>
+<div class="keys">
+<span><kbd>W A S D</kbd> move</span><span><kbd>Mouse</kbd> look · <kbd>Click</kbd> shoot</span>
+<span><kbd>Space</kbd> jump / bhop</span><span><kbd>C / Ctrl</kbd> crouch · slide</span>
+<span><kbd>Shift</kbd> sprint</span><span><kbd>1</kbd> Rifle <kbd>2</kbd> SMG <kbd>3</kbd> Sniper</span>
+<span><kbd>R</kbd> reload</span><span><kbd>Right-click</kbd> scope (sniper)</span>
+</div>
+<div style="margin-top:14px;font-size:12px;color:#7e93d8">Desktop + mouse recommended. Share the room code with a friend — first player hosts, everyone else sees live positions &amp; shots.</div>
+</div></div>
+<script src="./vendor/peer.min.js"></script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script type="module" src="./app.js"></script>
+</body></html>
