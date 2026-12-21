@@ -24,3 +24,9 @@ Stack: Three.js 0.160 + PeerJS vendored in vendor/, Socket.IO server, zero build
 - Authoritative mode: when a server URL is set in Settings (or `?server=wss://...`), Create/Join room uses the Socket.IO server in `server/` instead of PeerJS. Server owns HP, rate-limits shots, validates range/falloff/headshots, rejects teleports, broadcasts 20Hz snapshots.
 - Verified locally with two real Socket.IO clients: Alice's rifle shot applied 24 damage server-side (Bob 100 -> 76 HP), resolved shot broadcast to victim, teleport input rejected (Bob stayed at spawn).
 - Server deploy (not yet hosted): `fly deploy` in `server/` (fly.toml included) or any Node/Docker host with `PORT` env; client defaults to PeerJS rooms + bots until a server URL is configured.
+
+## v3 (Dec 21, second iteration after independent review)
+- Server-decided hits: client sends only shot rays (origin+direction). Server raycasts the exported map AABBs (`server/maps.json`, dumped from the running client) and victim head/body spheres, decides victim/headshot/damage itself, and ignores client victim/head claims. Origin must be near the shooter's server eye.
+- Server wall collision: input positions are resolved against map AABBs server-side (no walking through walls), plus speed/anti-teleport clamp, per-map spawns.
+- Verified locally with two Socket.IO clients: fake-claim shot ignored, headshot-by-ray applied 49 damage server-side (head clears the low wall the body ray hit), wall-blocked shot missed, teleport input rejected.
+- Visual pass: painted centre lanes + rooftop trim on both maps, lit-window skyline texture.
