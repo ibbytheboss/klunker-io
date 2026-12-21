@@ -657,12 +657,20 @@ function playerFire(){
 // ---------- Input ----------
 const keys={}; let mouseDown=false, scoped=false, recoilVel=0, pitchRecoil=0, gunKick=0, fovKick=0, bobT=0;
 let sens=SETTINGS.sens||0.0022, fovBase=SETTINGS.fov||90;
-addEventListener('keydown',e=>{ keys[e.code]=true;
+const boardEl=document.getElementById('board'), boardBody=document.getElementById('boardBody');
+function renderBoard(){
+  const rows=[];
+  if(authSock&&authSock.connected&&authRoster.length){ for(const q of authRoster) rows.push({name:q.name,k:q.kills||0,d:q.deaths||0,hp:q.hp,alive:q.alive,you:q.id===authId,bot:false}); }
+  else { rows.push({name:player.name,k:player.kills||0,d:player.deaths||0,hp:Math.ceil(player.hp),alive:player.alive,you:true,bot:false}); for(const b of bots) rows.push({name:b.name,k:b.kills||0,d:b.deaths||0,hp:Math.ceil(b.hp),alive:b.alive,you:false,bot:true}); }
+  rows.sort((a,b)=>b.k-a.k||a.d-b.d);
+  boardBody.innerHTML='<table>'+rows.map(r=>`<tr style="${r.you?'color:#7CFF6B':''}"><td>${r.bot?'🤖 ':''}${r.name}${r.you?' (YOU)':''}</td><td class="r">${r.k} / ${r.d}</td><td class="r">${r.alive?r.hp+' HP':'DEAD'}</td></tr>`).join('')+'</table><div style="text-align:center;color:#7e93d8;font-size:11px;margin-top:6px">'+(authSock&&authSock.connected?'Authoritative room '+authRoom:'Local bots — start/join a room for server players')+'</div>';
+}
+addEventListener('keydown',e=>{ keys[e.code]=true; if(e.code==='Tab'){ e.preventDefault(); renderBoard(); boardEl.classList.add('show'); }
   if(e.code==='Digit1') equip(0); if(e.code==='Digit2') equip(1); if(e.code==='Digit3') equip(2);
   if(e.code==='KeyR') startReload(player);
   if(['Space','ControlLeft'].includes(e.code)) e.preventDefault();
 });
-addEventListener('keyup',e=>{ keys[e.code]=false; });
+addEventListener('keyup',e=>{ keys[e.code]=false; if(e.code==='Tab') boardEl.classList.remove('show'); });
 addEventListener('mousedown',e=>{ if(document.pointerLockElement===canvas){ mouseDown=true; if(e.button===2) scoped=true; }});
 addEventListener('mouseup',e=>{ if(e.button===0) mouseDown=false; if(e.button===2) scoped=false; });
 addEventListener('contextmenu',e=>e.preventDefault());
@@ -705,7 +713,7 @@ addEventListener('touchmove',e=>{ for(const t of e.changedTouches){ if(touchLook
 addEventListener('touchend',e=>{ for(const t of e.changedTouches) if(touchLook&&t.identifier===touchLook.id) touchLook=null; },{passive:true});
 
 // ---------- Authoritative Socket.IO mode (when a server URL is configured) ----------
-let authSock=null, authRoom='', authId=null;
+let authSock=null, authRoom='', authId=null, authRoster=[], authWakeTimer=0;
 const DEFAULT_SERVER='https://klunker-server.onrender.com';
 function serverURL(){ return new URLSearchParams(location.search).get('server') || (SETTINGS.server||'').trim() || DEFAULT_SERVER; }
 function ensureRemoteEnt(id,name){
@@ -717,14 +725,15 @@ function ensureRemoteEnt(id,name){
 function connectAuthoritative(code){
   const url=serverURL(); if(!url||typeof io==='undefined') return false;
   try{ if(authSock) authSock.disconnect(); }catch(e){}
-  authSock=io(url,{transports:['websocket','polling']});
-  authSock.on('connect',()=>{ authId=authSock.id; authRoom=code; authSock.emit('join',{code,name:player.name,map:currentMap}); setMp(`Authoritative room ${code} — server validates hits. Bots fill locally until they join.`); });
-  authSock.on('snap',(list)=>{ for(const q of list){ if(q.id===authId) { if(q.hp!==undefined && Math.abs(q.hp-player.hp)>0.5){ player.hp=q.hp; } continue; }
+  clearInterval(authWakeTimer); let wakeSecs=0; setMp('Connecting to authoritative server… first join after idle can take up to ~50s while the free server wakes.'); authWakeTimer=setInterval(()=>{ if(authSock&&authSock.connected){clearInterval(authWakeTimer);return;} wakeSecs+=5; setMp(`Waking authoritative server… ${wakeSecs}s — free instance spin-down wake can take up to ~50s. Bots are playable meanwhile.`); },5000);
+  authSock=io(url,{transports:['websocket','polling'],reconnectionAttempts:12,reconnectionDelay:2000});
+  authSock.on('connect',()=>{ clearInterval(authWakeTimer); authId=authSock.id; authRoom=code; authSock.emit('join',{code,name:player.name,map:currentMap}); setMp(`Authoritative room ${code} — server validates hits. Bots fill locally until they join.`); });
+  authSock.on('snap',(list)=>{ authRoster=list; for(const q of list){ if(q.id===authId) { if(q.hp!==undefined && Math.abs(q.hp-player.hp)>0.5){ player.hp=q.hp; } if(q.kills!==undefined)player.kills=q.kills; if(q.deaths!==undefined)player.deaths=q.deaths; continue; }
     const ent=ensureRemoteEnt(q.id,q.name); ent.targetPos.set(q.x,q.y,q.z); ent.pos.lerp(ent.targetPos,.5);
     ent.yaw=q.yaw; ent.pitch=q.pitch||0; ent.weaponIdx=q.wi||0; ent.crouch=!!q.cr;
     if(q.hp!==undefined&&ent.hp!==q.hp){ ent.hp=q.hp; if(ent.body)drawHpBar(ent); }
-    ent.alive=q.alive!==false; if(ent.body) ent.body.group.visible=ent.alive; } });
-  authSock.on('roster',(list)=>{ setMp(`Authoritative room ${code}: ${list.length} player(s) connected`); });
+    if(q.kills!==undefined)ent.kills=q.kills; if(q.deaths!==undefined)ent.deaths=q.deaths; ent.alive=q.alive!==false; if(ent.body) ent.body.group.visible=ent.alive; } });
+  authSock.on('roster',(list)=>{ authRoster=list; setMp(`Authoritative room ${code}: ${list.length} player(s) connected`); });
   authSock.on('shot',(m)=>{ if(m.from&&m.to) spawnTracer(new THREE.Vector3(...m.from),new THREE.Vector3(...m.to),0x7dd3ff);
     if(m.victimId===authId&&m.dmg){ const fake={id:-99,name:m.by||'Guest',weaponIdx:m.wi||0,kills:0}; damage(player,m.dmg,fake,!!m.head); sfx.hurt(); } });
   authSock.on('hitResult',(r)=>{ if(r&&r.hit){ showHitmarker(r.kill?'#ff4757':'#fff',!!r.kill); if(!r.kill)sfx.hit(); } });
@@ -1083,12 +1092,12 @@ if(new URLSearchParams(location.search).has('selftest')){
   buildMap('depot');
   out.maps.depotColliders=colliders.length; out.maps.restored=currentMap;
   // 7) settings persist shape
-  out.settings={sens:SETTINGS.sens,fov:SETTINGS.fov,dpr:SETTINGS.dpr,shadows:SETTINGS.shadows,server:serverURL()};
+  out.settings={sens:SETTINGS.sens,fov:SETTINGS.fov,dpr:SETTINGS.dpr,shadows:SETTINGS.shadows,server:serverURL()}; renderBoard(); out.boardRows=boardBody.querySelectorAll('tr').length;
   out.authClientLoaded=typeof io!=='undefined';
-  out.ok = out.groundSpeed>5 && out.bhopMaxSpeed>=5.5 && out.combat.shots>=3 && out.combat.botHp<100 && out.maps.lockdownColliders>20 && out.maps.laneClear && out.maps.restored==='depot' && out.authClientLoaded;
+  out.ok = out.groundSpeed>5 && out.bhopMaxSpeed>=5.5 && out.combat.shots>=3 && out.combat.botHp<100 && out.maps.lockdownColliders>20 && out.maps.laneClear && out.maps.restored==='depot' && out.authClientLoaded && out.boardRows>=8;
   const pre=document.createElement('pre'); pre.id='selftest'; pre.textContent='SELFTEST '+JSON.stringify(out);
   document.body.appendChild(pre);
   document.title='SELFTEST '+(out.ok?'PASS':'FAIL');
 }
 
-window.__klunker={player,bots,entities,camera,scene,startGame,playerFire,stepEntity,buildMap,SETTINGS,serverURL,connectAuthoritative,get authSock(){return authSock},damage,colliders,MAPS,get currentMap(){return currentMap},THREE};
+window.__klunker={player,bots,entities,camera,scene,startGame,playerFire,stepEntity,buildMap,SETTINGS,serverURL,connectAuthoritative,get authSock(){return authSock},damage,colliders,MAPS,get currentMap(){return currentMap},renderBoard,get authRoster(){return authRoster},THREE};

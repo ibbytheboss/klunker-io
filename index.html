@@ -39,6 +39,11 @@ kbd{background:#1e2a4d;border:1px solid #41538a;border-bottom-width:3px;border-r
 #settingsBox select,#settingsBox input[type=text]{width:100%;padding:9px;border-radius:10px;border:1px solid #334;background:#0f1730;color:#fff;font-weight:700}
 .chk{display:flex;gap:8px;align-items:center;font-size:13px;color:#c7d2ff;margin-top:10px;letter-spacing:0!important;text-transform:none}
 #pause{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:rgba(3,6,16,.55)}
+#board{left:50%;top:56px;transform:translateX(-50%);min-width:320px;background:rgba(8,12,28,.82);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:12px 16px;backdrop-filter:blur(6px);display:none}
+#board.show{display:block}
+#board h3{margin:0 0 8px;font-size:13px;letter-spacing:2px;color:#9fb4ff;text-align:center}
+#board table{width:100%;border-collapse:collapse;font-size:14px;font-weight:700}
+#board td{padding:3px 6px}#board td.r{text-align:right;color:#9fb4ff}
 .badge{display:inline-block;background:#7CFF6B;color:#07130a;font-weight:900;border-radius:99px;padding:3px 10px;font-size:12px}
 @media(max-width:700px){.logo{font-size:40px}.keys{grid-template-columns:1fr}}
 </style></head>
@@ -47,6 +52,7 @@ kbd{background:#1e2a4d;border:1px solid #41538a;border-bottom-width:3px;border-r
 <div class="hud" id="minimapWrap"><canvas id="minimap" width="150" height="150"></canvas></div>
 <div class="hud" id="score">YOU 0 · BEST 0</div>
 <div class="hud" id="feed"></div>
+<div class="hud" id="board"><h3>SCOREBOARD — TAB</h3><div id="boardBody"></div></div>
 <div class="hud" id="cross"><i></i><i></i><i></i><i></i></div>
 <div class="hud" id="hit">✕</div>
 <div class="hud" id="bottomLeft"><span class="badge" id="pname">YOU</span> <b id="hpText">100 HP</b><div id="hpBarWrap"><div id="hpBar"></div></div><div style="font-size:11px;color:#b9c6ff;margin-top:5px" id="fps">— FPS</div></div>

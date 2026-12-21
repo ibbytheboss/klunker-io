@@ -13,7 +13,9 @@ Overrides: `?auto=1` attract demo, `?selftest=1` deterministic checks (prints SE
 - 7 bots running the same controller (waypoints, LOS, reaction-delayed aim). Arena never empty.
 - Multiplayer now: hosted authoritative rooms by default (Create room -> share KL-#### code -> Join room) on `klunker-server.onrender.com`. Bots fill every room locally.
 - Authoritative server in `server/` (Node + Socket.IO, 20Hz snapshots, clamped inputs, /health, Dockerfile + fly.toml for Fly.io).
-- HUD: health/ammo, crosshair, hitmarker, killfeed, minimap, FPS counter.
+- HUD: health/ammo, crosshair, hitmarker, killfeed, minimap, FPS counter, Tab scoreboard (server kills/deaths in authoritative rooms, bots locally).
+- Wake UX: while the free Render server wakes (up to ~50s after idle) the lobby status counts up instead of looking stuck; bots remain playable.
+- Body-ray note: server tests head sphere first only as nearest-hit candidate, otherwise body sphere — a miss means wall occlusion, rate-limit drop or target moved; head-by-ray damage is server-computed.
 
 Controls: WASD, mouse, click shoot, Space bhop, C/Ctrl crouch-slide, Shift sprint, 1/2/3 weapons, R reload, right-click scope.
 Stack: Three.js 0.160 + PeerJS vendored in vendor/, Socket.IO server, zero build step, zero external assets.
