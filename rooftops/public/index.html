@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Klunker.io — Rooftop Arena</title>
+<meta name="theme-color" content="#0a0a1b"><meta name="description" content="Play Klunker.io, a fast multiplayer rooftop shooter. Pick a loadout, slide across the rooftops, and battle friends or bots in your browser.">
+<link rel="icon" href="/mark.svg"><link rel="preload" as="image" href="/runner.webp">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<canvas id="arena" aria-label="Klunker.io arena"></canvas>
+<canvas id="hud"></canvas>
+<main id="lobby">
+ <div id="art"></div>
+ <div id="sparks"></div>
+ <header>
+  <img id="brand" src="/mark.svg" alt="Klunker">
+  <nav><button class="active" data-do="home">Play</button><button data-do="loadout">Loadout</button><button data-do="career">Career</button></nav>
+  <div class="account"><button data-do="name" class="name" title="Edit player name"><i data-icon="user"></i><span id="name"></span><i data-icon="edit"></i></button><span class="rule"></span><button class="icon" title="Mute sound" aria-label="Mute sound" data-do="sound"><i data-icon="sound"></i></button><button class="icon" title="Settings" aria-label="Settings" data-do="settings"><i data-icon="settings"></i></button><button class="icon" title="Fullscreen" aria-label="Fullscreen" data-do="full"><i data-icon="full"></i></button></div>
+ </header>
+ <div id="menu">
+  <h1><img src="/wordmark.svg" alt="Klunker.io"></h1>
+  <button class="select" data-do="match">
+    <img id="thumb" alt="" src="/map0.webp">
+    <span class="choice"><strong id="mode">Free for all</strong><span id="map">Neon Heights</span></span>
+    <i data-icon="down"></i>
+  </button>
+  <button class="gold action" data-do="play"><span class="slant"><i data-icon="play"></i>Play</span><kbd>Enter</kbd></button>
+  <div class="pair">
+   <button data-do="host" class="secondary"><i data-icon="plus"></i>Host game</button>
+   <button data-do="join" class="secondary"><i data-icon="join"></i>Join game</button>
+  </div>
+ </div>
+ <footer><div class="status"><i data-icon="signal"></i><span id="ping">Online</span></div><span class="rule"></span><button data-do="controls"><i data-icon="keyboard"></i>Controls</button><span class="rule"></span><button data-do="practice"><i data-icon="target"></i>Practice</button></footer>
+ <button id="equipped" data-do="loadout"><span><small>Loadout</small><b id="weapon"></b></span><span id="gunpic"></span><i data-icon="edit"></i></button>
+</main>
+<div id="touch" hidden>
+ <span id="pad"><span></span></span>
+ <button data-control="reload" aria-label="Reload"><i data-icon="reload"></i></button>
+ <button data-control="slide" aria-label="Slide"><i data-icon="slide"></i></button>
+ <button data-control="jump" aria-label="Jump"><i data-icon="up"></i></button>
+ <button data-control="aim" aria-label="Aim"><i data-icon="target"></i></button>
+ <button data-control="fire" aria-label="Fire"><i data-icon="fire"></i></button>
+ <button data-do="pause" aria-label="Pause"><i data-icon="pause"></i></button>
+</div>
+<div id="shade" hidden><section id="dialog" role="dialog" aria-modal="true" aria-labelledby="heading"></section></div>
+<div role="status" id="toast" hidden></div>
+<script type="module" src="/src/main.js"></script>
+</body></html>
