@@ -21,7 +21,7 @@ Controls: WASD, mouse, click shoot, Space bhop, C/Ctrl crouch-slide, Shift sprin
 Stack: Three.js 0.160 + PeerJS vendored in vendor/, Socket.IO server, zero build step, zero external assets.
 
 ## v2 (Dec 21 iteration)
-- Two maps: Depot (open blocks + containers) and Lockdown (symmetric fortress, clear central lane, raised platforms, corner fortresses). Lobby map picker; per-map spawns/waypoints for bots.
+- Three maps: Depot (open blocks + containers), Lockdown (symmetric fortress, clear central lane, raised platforms, corner fortresses) and Docks (container yards + warehouses, dock lane along X). Lobby map picker; per-map spawns/waypoints for bots.
 - Settings (persisted in localStorage): sensitivity, FOV, max pixel ratio, shadows, invert-Y, optional authoritative server URL.
 - Authoritative mode: when a server URL is set in Settings (or `?server=wss://...`), Create/Join room uses the Socket.IO server in `server/` instead of PeerJS. Server owns HP, rate-limits shots, validates range/falloff/headshots, rejects teleports, broadcasts 20Hz snapshots.
 - Verified locally with two real Socket.IO clients: Alice's rifle shot applied 24 damage server-side (Bob 100 -> 76 HP), resolved shot broadcast to victim, teleport input rejected (Bob stayed at spawn).
@@ -34,3 +34,9 @@ Stack: Three.js 0.160 + PeerJS vendored in vendor/, Socket.IO server, zero build
 - Visual pass: painted centre lanes + rooftop trim on both maps, lit-window skyline texture.
 - Map generation frozen deterministically (crate stacks no longer random): Depot 63 colliders, Lockdown 70 — `server/maps.json` dumped from the running client matches every load. Re-proven after freezing: headshot-by-ray 49 dmg server-side, fake victim/head claim ignored, teleport rejected, wall-blocked shot missed.
 - Hosted default: the client now defaults to `https://klunker-server.onrender.com` (Render, from `server/` in this repo), so Create/Join room runs authoritative server-decided rooms out of the box. `GET /health` returns `klunker-authoritative-v3`. Override in Settings or with `?server=…`. Note: the Render free instance spins down when idle, so the first connection after idle can take up to ~50s to wake.
+
+## v4 (Dec 21, visual + content iteration)
+- Richer procedural materials: panel seams, rivets, weather streaks and grime on concrete; cross-braced stencilled crates; seamed/riveted metal with rust weep; worn stained floors. Warm sun + cool fill light, slightly deeper fog for readability.
+- Detailed gun models: layered receiver/stock, vented handguard, muzzle brakes/suppressor, drum and curved mags, trigger guard, sniper scope with lens glint, bolt handle/knob and folded bipod.
+- Pooled brass shell casings eject on every shot (player and bots), bounce and fade; particles now render as soft sprites, not squares.
+- Third map Docks with matching server data in `server/maps.json`; self-test also reports real draw calls/triangles for the built scene.

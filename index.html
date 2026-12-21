@@ -60,14 +60,15 @@ kbd{background:#1e2a4d;border:1px solid #41538a;border-bottom-width:3px;border-r
 <div id="pause"><div class="card" style="width:min(420px,92vw);text-align:center"><div class="logo" style="font-size:36px">PAUSED</div><p class="sub">Click to jump back in. Your bots kept fighting.</p><button class="primary" id="resumeBtn" style="width:100%">Resume</button></div></div>
 <div id="menu"><div class="card">
 <div class="logo">klunker<span>.io</span></div>
-<div class="sub">Krunker, rebuilt faster and prettier. Custom WebGL engine feel: tight bhop/slide movement, pooled tracers &amp; particles, procedural map, bots always on — plus real peer rooms.</div>
+<div class="sub">Krunker, rebuilt faster and prettier. Custom WebGL engine feel: tight bhop/slide movement, pooled tracers &amp; particles, procedural map, bots always on — plus hosted authoritative rooms (server decides every hit).</div>
 <label style="font-size:12px;letter-spacing:2px;color:#9fb4ff">CALLSIGN</label>
 <input id="name" value="Ibby" maxlength="16">
 <div class="row"><button class="primary" id="playBtn">▶ Play now</button><button class="ghost" id="settingsBtn" style="flex:0 0 130px">Settings</button></div>
 <div style="margin-top:12px"><label style="font-size:12px;letter-spacing:2px;color:#9fb4ff">MAP</label>
 <select id="mapSelect" style="width:100%;padding:11px;border-radius:12px;border:1px solid #334;background:#0f1730;color:#fff;font-weight:800;font-size:16px;margin-top:4px">
 <option value="depot">Depot — open blocks + containers</option>
-<option value="lockdown">Lockdown — fortress lanes + platforms</option></select></div>
+<option value="lockdown">Lockdown — fortress lanes + platforms</option>
+<option value="docks">Docks — container yards + warehouses</option></select></div>
 <div class="row"><button class="secondary" id="hostBtn">Create room</button><button class="ghost" id="joinBtn">Join room</button></div>
 <div id="roomBox" class="row"><input id="roomCode" placeholder="Room code e.g. KL-4821" style="flex:2;padding:12px;border-radius:12px;border:1px solid #334;background:#0f1730;color:#fff;font-weight:800;text-transform:uppercase"></div>
 <div id="settingsBox">
