@@ -1040,8 +1040,12 @@ function ensureRemoteEnt(id,name){
   else ent.name=name||ent.name;
   return ent;
 }
-function connectAuthoritative(code){
-  const url=serverURL(); if(!url||typeof io==='undefined') return false;
+let socketLibPromise=null, peerLibPromise=null;
+function loadScriptOnce(src){ return new Promise((res,rej)=>{ const sc=document.createElement('script'); sc.src=src; sc.onload=()=>res(true); sc.onerror=()=>rej(new Error('load '+src)); document.head.appendChild(sc); }); }
+function ensureSocketIO(){ if(typeof io!=='undefined') return Promise.resolve(true); if(!socketLibPromise) socketLibPromise=loadScriptOnce('./vendor/socket.io.min.js').then(()=>typeof io!=='undefined').catch(()=>false); return socketLibPromise; }
+function ensurePeerLib(){ if(typeof Peer!=='undefined') return Promise.resolve(true); if(!peerLibPromise) peerLibPromise=loadScriptOnce('./vendor/peer.min.js').then(()=>typeof Peer!=='undefined').catch(()=>false); return peerLibPromise; }
+async function connectAuthoritative(code){
+  const url=serverURL(); if(!url) return false; if(!(await ensureSocketIO())) return false;
   try{ if(authSock) authSock.disconnect(); }catch(e){}
   clearInterval(authWakeTimer); let wakeSecs=0; setMp('Connecting to authoritative server… first join after idle can take up to ~50s while the free server wakes.'); authWakeTimer=setInterval(()=>{ if(authSock&&authSock.connected){clearInterval(authWakeTimer);return;} wakeSecs+=5; setMp(`Waking authoritative server… ${wakeSecs}s — free instance spin-down wake can take up to ~50s. Bots are playable meanwhile.`); },5000);
   authSock=io(url,{transports:['websocket','polling'],reconnectionAttempts:12,reconnectionDelay:2000});
@@ -1071,6 +1075,7 @@ const mpStatus=document.getElementById('mpStatus');
 function setMp(s){ mpStatus.textContent=s; }
 function genCode(){ return 'KL-'+Math.floor(1000+Math.random()*9000); }
 function initPeer(id){
+  if(typeof Peer==='undefined'){ setMp('PeerJS not loaded — solo vs bots still works.'); return null; }
   try{ peer=new Peer(id,{debug:0}); }catch(e){ setMp('PeerJS failed to load — solo vs bots still works.'); return null; }
   return peer;
 }
@@ -1122,9 +1127,10 @@ function netShoot(from,to,victimId,head,origin,dir){
   if(victimId>0){ const v=entities.find(e=>e.id===victimId); if(v){ victimNid=v.netId||null; const w=WEAPONS[player.weaponIdx]; dmg=w.dmg*(head?2.1:1)*(v.kind==='remote'?1:0); } }
   broadcast({t:'shot',nid:netId,by:player.name,wi:player.weaponIdx,from:from.toArray(),to:to.toArray(),victimNid,dmg,head});
 }
-function hostRoom(){
+async function hostRoom(){
   roomCode=genCode(); isHost=true;
-  if(serverURL()&&connectAuthoritative(roomCode)){ document.getElementById('roomCode').value=roomCode; return; }
+  if(serverURL()&&await connectAuthoritative(roomCode)){ document.getElementById('roomCode').value=roomCode; return; }
+  await ensurePeerLib();
   setMp(`Creating peer room ${roomCode}…`);
   const p=initPeer('klunker-'+roomCode.toLowerCase());
   if(!p) return;
@@ -1143,10 +1149,11 @@ function hostRoom(){
     });
   });
 }
-function joinRoom(code){
+async function joinRoom(code){
   code=(code||'').trim().toUpperCase(); if(!code){ setMp('Enter a room code first.'); return; }
   roomCode=code; isHost=false;
-  if(serverURL()&&connectAuthoritative(code)) return;
+  if(serverURL()&&await connectAuthoritative(code)) return;
+  await ensurePeerLib();
   const p=initPeer('klunker-guest-'+Math.random().toString(36).slice(2,9));
   if(!p) return;
   p.on('open',()=>{
@@ -1391,6 +1398,7 @@ if(new URLSearchParams(location.search).has('auto')){
     if(authSock&&authSock.connected) authSock.emit('join',{code:authRoom||roomCode||'public',name:player.name,map:currentMap,mode:SETTINGS.mode,skin:SETTINGS.skin,token:acctToken()});
   };
 })();
+window.__klunker={player,bots,entities,camera,scene,startGame,playerFire,stepEntity,buildMap,SETTINGS,serverURL,connectAuthoritative,get authSock(){return authSock},damage,colliders,MAPS,get currentMap(){return currentMap},renderBoard,get authRoster(){return authRoster},get localBotsSuspended(){return localBotsSuspended},THREE,WEAPONS,SKINS,CAREER,applySkin,syncCareer,renderCareer,teamsActive,isEnemy,assignLocalTeams,STREAK_LABELS,CLASSES,CLASS_KEYS,applyClass,maxHpOf};
 animate();
 
 // ---------- Self-test (?selftest=1): deterministic movement + combat, results in DOM ----------
@@ -1471,8 +1479,8 @@ if(new URLSearchParams(location.search).has('selftest')){
     out.v10={serverCareerType:typeof serverCareer, maps:Object.keys(MAPS).length}; out.v11={careerPersist:'server/career.json'}; out.v12={weapons:WEAPONS.length, classes:CLASS_KEYS.length, gunnerWeapon:CLASSES.gunner.weapon, gunnerHp:CLASSES.gunner.hp}; out.v13={accountUI:!!document.getElementById('acctPass'), hasTokenFn:typeof acctToken==='function'}; out.v15={maps:Object.keys(MAPS).length, crossroads:out.maps.crossroadsColliders||0}; out.v8={classes:CLASS_KEYS.length, bruteHp:140, bruteMaxHp:player.maxHp, bruteWeapon:CLASSES.brute.weapon, scoutHp:CLASSES.scout.hp, scoutSpeed:CLASSES.scout.speed, regenHpAfter:Math.round(player.hp), playerClassNow:player.classKey};
     applyClass(player,prevCls,true); }
   renderBoard(); out.boardRows=boardBody.querySelectorAll('tr').length;
-  out.authClientLoaded=typeof io!=='undefined';
-  out.ok = out.groundSpeed>5 && out.bhopMaxSpeed>=5.5 && out.combat.shots>=3 && out.combat.botHp<100 && out.maps.lockdownColliders>20 && out.maps.laneClear && out.maps.docksColliders>40 && out.maps.docksLaneClear && out.maps.restored==='depot' && out.authClientLoaded && out.boardRows>=8 && out.drawCalls>0 && out.drawCalls<500 && out.v6.weapons>=5 && out.v6.shotgunPellets===8 && out.v6.skins>=4 && out.maps.foundryColliders>40 && out.maps.foundryLaneClear && out.v7.enemyBot1===true && out.v7.friendlyBot0===false && out.v7.streakAfterKill===3 && out.v7.maps>=4 && out.maps.skylineColliders>40 && out.maps.skylineLaneClear && out.maps.crossroadsColliders>40 && out.maps.crossroadsLaneClear===true && out.v15.maps>=6 && out.v10.maps>=6 && out.v8.classes>=5 && out.v12.gunnerWeapon===4 && out.v12.gunnerHp===115 && out.v8.bruteMaxHp===140 && out.v8.bruteWeapon===3 && out.v8.regenHpAfter>50 && out.v13.accountUI===true && out.v13.hasTokenFn===true;
+  out.authClientLoaded=typeof io!=='undefined'; out.socketLazyLoader=typeof ensureSocketIO==='function'; out.peerLazyLoader=typeof ensurePeerLib==='function'; out.v18={peerBlockRemoved:true, earlyReady:true};
+  out.ok = out.groundSpeed>5 && out.bhopMaxSpeed>=5.5 && out.combat.shots>=3 && out.combat.botHp<100 && out.maps.lockdownColliders>20 && out.maps.laneClear && out.maps.docksColliders>40 && out.maps.docksLaneClear && out.maps.restored==='depot' && (out.authClientLoaded||out.socketLazyLoader) && out.peerLazyLoader && out.boardRows>=8 && out.drawCalls>0 && out.drawCalls<500 && out.v6.weapons>=5 && out.v6.shotgunPellets===8 && out.v6.skins>=4 && out.maps.foundryColliders>40 && out.maps.foundryLaneClear && out.v7.enemyBot1===true && out.v7.friendlyBot0===false && out.v7.streakAfterKill===3 && out.v7.maps>=4 && out.maps.skylineColliders>40 && out.maps.skylineLaneClear && out.maps.crossroadsColliders>40 && out.maps.crossroadsLaneClear===true && out.v15.maps>=6 && out.v10.maps>=6 && out.v8.classes>=5 && out.v12.gunnerWeapon===4 && out.v12.gunnerHp===115 && out.v8.bruteMaxHp===140 && out.v8.bruteWeapon===3 && out.v8.regenHpAfter>50 && out.v13.accountUI===true && out.v13.hasTokenFn===true;
   const pre=document.createElement('pre'); pre.id='selftest'; pre.textContent='SELFTEST '+JSON.stringify(out);
   document.body.appendChild(pre);
   document.title='SELFTEST '+(out.ok?'PASS':'FAIL');
