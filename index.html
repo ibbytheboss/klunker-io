@@ -47,7 +47,10 @@ kbd{background:#1e2a4d;border:1px solid #41538a;border-bottom-width:3px;border-r
 #board td{padding:3px 6px}#board td.r{text-align:right;color:#9fb4ff}
 .badge{display:inline-block;background:#7CFF6B;color:#07130a;font-weight:900;border-radius:99px;padding:3px 10px;font-size:12px}
 @media(max-width:700px){.logo{font-size:40px}.keys{grid-template-columns:1fr}}
-</style></head>
+</style><script>/* v19: wake the free Render server as soon as the lobby page loads, in parallel with the game download, instead of only on Play. */
+(function(){try{fetch('https://klunker-server.onrender.com/health',{mode:'cors',cache:'no-store',keepalive:true}).catch(function(){});}catch(e){}})();
+</script>
+</head>
 <body>
 <canvas id="c"></canvas>
 <div class="hud" id="minimapWrap"><canvas id="minimap" width="150" height="150"></canvas></div>
