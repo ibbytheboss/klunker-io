@@ -123,3 +123,6 @@ Stack: Three.js 0.160 minified (670,681 bytes, vendor/three.module.min.js) + Pee
 
 ## v23 (Dec 21, seventh map)
 - Added Harbor: twin container rows flanking a clear central dock lane, corner crane towers, north/south dock sheds, deterministic crate stacks. Client builder, lobby option, spawns/waypoints, server map whitelists and server/maps.json colliders added together; authoritative hits on Harbor use the exported AABBs like every other map.
+
+## v24 (Dec 21, eighth map)
+- Added Mesa: raised central plateau with stairs, canyon walls flanking a clear cross lane, corner blocks and crane towers. Client builder, lobby option, spawns/waypoints, server whitelists and server/maps.json colliders shipped together.
