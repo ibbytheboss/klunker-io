@@ -1,4 +1,4 @@
-// klunker.io authoritative server v11: the SERVER decides hits and simulates bots.
+// klunker.io authoritative server v12: the SERVER decides hits and simulates bots.
 // Client sends only: inputs (move/yaw/pitch/weapon/crouch) and shot rays (origin+dir+weapon+map).
 // Server raycasts the ray against the exported map AABBs and victim spheres (head/body),
 // applies server-owned HP/damage, rate-limits per weapon, clamps speed (anti-teleport),
@@ -15,12 +15,14 @@ const WEAPONS = [
   { dmg: 13, interval: 55,  range: 140 },
   { dmg: 95, interval: 1050, range: 300 },
   { dmg: 9, interval: 850, range: 70 },
+  { dmg: 18, interval: 110, range: 180 },
 ];
 const CLASSES = {
   assault:{hp:100, speed:1.0, weapon:0},
   scout:{hp:85, speed:1.15, weapon:1},
   marksman:{hp:90, speed:0.95, weapon:2},
   brute:{hp:140, speed:0.85, weapon:3},
+  gunner:{hp:115, speed:0.92, weapon:4},
 };
 const CLASS_KEYS = Object.keys(CLASSES);
 function classKeyOf(k){ return CLASSES[k]?k:'assault'; }
@@ -43,7 +45,7 @@ function creditKill(shooter, victim){
 function creditMatch(p){ if(p && !p.bot){ careerOf(p.name).matches++; scheduleCareerSave(); } }
 const http = createServer((req, res) => {
   if (req.url.startsWith('/career')) { const u=new URL(req.url,'http://x'); const n=u.searchParams.get('name')||''; res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({name:careerKey(n), ...careerPub(n)})); }
-  if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, service:'klunker-authoritative-v11', rooms:rooms.size, players:[...rooms.values()].reduce((a,r)=>a+r.players.size,0)})); }
+  if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, service:'klunker-authoritative-v12', rooms:rooms.size, players:[...rooms.values()].reduce((a,r)=>a+r.players.size,0)})); }
   res.writeHead(200, {'content-type':'text/plain'}); res.end('klunker.io authoritative server v8 — connect via Socket.IO client (server-simulated bots fill every room)');
 });
 const io = new Server(http, { cors: { origin: ORIGIN, methods: ['GET','POST'] }, transports: ['websocket','polling'] });
@@ -108,7 +110,7 @@ const TARGET_PLAYERS = 8;
 function makeBot(r, name, idx){
   const team = r.mode==='teams' ? balanceTeam(r, null) : null;
   const sp = pickSpawn(r, {team});
-  const ck = CLASS_KEYS[idx%4];
+  const ck = CLASS_KEYS[idx%CLASS_KEYS.length];
   return { id:'bot-'+name, name, bot:true, x:sp.x, y:sp.y, z:sp.z, yaw:Math.PI, pitch:0, team, streak:0, classKey:ck,
     hp:CLASSES[ck].hp, alive:true, wi: CLASSES[ck].weapon, cr:false, kills:0, deaths:0, lastShot:0, lastInput:Date.now(),
     respawnAt:0, vy:0, nextShot:0, wp:null, wpDeadline:0, strafeDir: (idx%2? -1: 1), stuckSince:Date.now(), lastX:sp.x, lastZ:sp.z };
@@ -287,13 +289,13 @@ io.on('connection', (socket) => {
     if (dist <= spdLim) { p.x=nx; p.y=ny; p.z=nz; resolveCollisions(r,p); }
     p.lastInput = now;
     p.yaw = +s.yaw||p.yaw; p.pitch = Math.max(-1.5, Math.min(1.5, +s.pitch||p.pitch));
-    p.wi = [0,1,2,3].includes(s.wi)?s.wi:p.wi; p.cr = !!s.cr; if(SKIN_KEYS.includes(s.skin)) p.skin=s.skin; if(CLASSES[s.class]){ p.classKey=s.class; }
+    p.wi = [0,1,2,3,4].includes(s.wi)?s.wi:p.wi; p.cr = !!s.cr; if(SKIN_KEYS.includes(s.skin)) p.skin=s.skin; if(CLASSES[s.class]){ p.classKey=s.class; }
   });
   socket.on('shot', (msg={}) => {
     if(!myRoom) return; const r = rooms.get(myRoom); const shooter = r?.players.get(socket.id); if(!shooter || !shooter.alive) return;
     if (msg.map==='lockdown'||msg.map==='depot'||msg.map==='docks'||msg.map==='foundry'||msg.map==='skyline') r.map = msg.map;
     if (msg.mode==='teams'||msg.mode==='ffa') r.mode = msg.mode;
-    const wi = [0,1,2,3].includes(msg.wi)?msg.wi:shooter.wi; const W = WEAPONS[wi];
+    const wi = [0,1,2,3,4].includes(msg.wi)?msg.wi:shooter.wi; const W = WEAPONS[wi];
     const now = Date.now();
     if (now - shooter.lastShot < W.interval*0.8) return; // rate limit: silent drop, no hitResult
     shooter.lastShot = now;
