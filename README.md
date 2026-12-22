@@ -104,3 +104,7 @@ Stack: Three.js 0.160 minified (670,681 bytes, vendor/three.module.min.js) + Pee
 
 ## v17 (Dec 21, durable overwrite guard)
 - If the boot-time MantleDB load fails or times out, `durableLoaded` now stays false: local career.json still saves, but nothing writes to MantleDB until a successful load merges the durable state (boot load retries 3x before listening, and is retried in the background after 5s (then stores are rewritten)). This closes the residual edge where a failed load followed by a save could overwrite newer durable data with stale local state.
+
+## v18 (Dec 21, faster time-to-playable)
+- PeerJS (93KB) and Socket.IO client (50KB) were blocking `<script>` tags before the game module. They now lazy-load on demand: Socket.IO only when hosting/joining an authoritative room, PeerJS only for the legacy fallback room path. Solo/bot play and the first rendered frame no longer wait on either.
+- `window.__klunker` (the ready/playable signal) is now set immediately before the render loop starts instead of after the self-test block.
