@@ -61,3 +61,9 @@ Stack: Three.js 0.160 minified (670,681 bytes, vendor/three.module.min.js) + Pee
 - Health regen: after 4 seconds without taking damage, HP regenerates at 18/s up to the class maximum, on the client controller and in the server tick.
 - Graphics direction (owner decision, Dec 21): keep the custom engine layer on vendored Three.js rather than replacing it with a from-scratch renderer, as the best result per effort for FPS and feel.
 - Server now reports `klunker-authoritative-v8` on /health.
+
+## v8.1 (Dec 21, FPS fix)
+- Real-hardware check on Ibrahim's MacBook Air showed 30 FPS in the HUD. Root cause: the old default 1.75x pixel ratio (saved in localStorage settings) at Retina resolution, plus a 2048px shadow map.
+- Fix: default render resolution lowered to 1.25x, saved >=1.5x settings migrate down at boot, initial DPR hard-capped at 1.25, shadow map 2048 -> 1024, adaptive resolution now evaluates every 0.25s and can scale down to 0.6x to hold frame rate. Settings picker still allows higher sharpness manually.
+- Same-machine sandbox load bench (headless Chromium, this box): Klunker playable (__klunker present) at 1.89s, 245,662 transfer bytes across 5 resources (three.module.min.js 169,144 encoded in browser). Krunker in the same sandbox Chromium only fetched its favicon (21,060 bytes, no canvas/game payload within 90s), so no fair same-machine Krunker load/FPS number could be taken from here; do not claim a Krunker comparison from that.
+- Public authoritative proof added: two-human Socket.IO test on the hosted Render server (HumanAlice assault vs HumanBob scout, FFA Depot) landed on the first shot: Bob 85 -> 65 HP, hitResult {hit:true,dmg:20,victimId:<Bob>} server-decided, both clients saw 8-player roster with 2 humans + 6 bots. Plus an earlier first-shot bot hit (Gho5t 90 -> 70, dmg 20).
