@@ -50,6 +50,9 @@ kbd{background:#1e2a4d;border:1px solid #41538a;border-bottom-width:3px;border-r
 </style><script>/* v19: wake the free Render server as soon as the lobby page loads, in parallel with the game download, instead of only on Play. */
 (function(){try{fetch('https://klunker-server.onrender.com/health',{mode:'cors',cache:'no-store',keepalive:true}).catch(function(){});}catch(e){}})();
 </script>
+<link rel="modulepreload" href="./vendor/three.module.min.js">
+<link rel="modulepreload" href="./app.js">
+<!-- v25: preload engine+game in head so both fetch in parallel with lobby HTML/CSS instead of serially after body parse -->
 </head>
 <body>
 <canvas id="c"></canvas>
