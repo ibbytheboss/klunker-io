@@ -91,3 +91,6 @@ Stack: Three.js 0.160 minified (670,681 bytes, vendor/three.module.min.js) + Pee
 
 ## v13 (Dec 21, accounts)
 - Real password accounts: lobby ACCOUNT PASSWORD field + Sign in / Register. Server stores salted scrypt hashes (never plaintext) in career.json alongside careers (`{careers, accounts}`; old flat format migrates on load). Register a callsign to protect its career; signing in returns a session token the client stores and sends on join. Joining a room as a registered callsign without a valid token is refused (`authError`); guests still play instantly with no password. Tokens are in-memory (re-login after a server restart). Career kills/deaths for a signed-in player credit the account key. Server reports `klunker-authoritative-v13`.
+
+## v14 (Dec 21, durable accounts)
+- Accounts/careers now sync to a claimed MantleDB namespace (server-side key via MANTLE_NS/MANTLE_KEY env, never in repo or client) on every debounced save, and load back at boot (merged by max). The local career.json remains a fallback when env is unset. Server reports `klunker-authoritative-v14` with a `durable` flag on /health. Note: MantleDB free tier stores plaintext JSON server-side, so this stores salted password HASHES only (already the case) — never plaintext passwords.
