@@ -117,3 +117,6 @@ Stack: Three.js 0.160 minified (670,681 bytes, vendor/three.module.min.js) + Pee
 
 ## v21 (Dec 21, CORS fix)
 - Independent review found the v19 warm-up fetch was blocked from the browser: the HTTP handler sent no `Access-Control-Allow-Origin`. All HTTP responses now carry CORS headers (Origin env or `*`) and `OPTIONS` preflight returns 204, so the page-load `/health` warm-up and account POSTs work from the GitHub Pages origin.
+
+## v22 (Dec 21, sixth weapon)
+- Added PISTOL · SIDEARM on key 6 (21 dmg, semi-auto 220ms server interval, 12-round mag, 150 range) with its own short-slide viewmodel. Server weapon table and wi whitelist updated to six weapons; authoritative hit path unchanged.
