@@ -57,7 +57,7 @@ kbd{background:#1e2a4d;border:1px solid #41538a;border-bottom-width:3px;border-r
 <div class="hud" id="cross"><i></i><i></i><i></i><i></i></div>
 <div class="hud" id="hit">✕</div>
 <div class="hud" id="streak"></div>
-<div class="hud" id="bottomLeft"><span class="badge" id="pname">YOU</span> <b id="hpText">100 HP</b><div id="hpBarWrap"><div id="hpBar"></div></div><div style="font-size:11px;color:#b9c6ff;margin-top:5px" id="fps">— FPS</div></div>
+<div class="hud" id="bottomLeft"><span class="badge" id="pname">YOU</span> <span class="badge" id="cname" style="background:#ffd34d">ASSAULT</span> <b id="hpText">100 HP</b><div id="hpBarWrap"><div id="hpBar"></div></div><div style="font-size:11px;color:#b9c6ff;margin-top:5px" id="fps">— FPS</div></div>
 <div class="hud" id="ammoBox"><div style="font-size:11px;letter-spacing:2px;color:#9fb4ff" id="wname">RIFLE · AUTO</div><div id="ammo">30 <span style="font-size:16px;color:#8fa3e8">/ ∞</span></div><div style="font-size:11px;color:#8fa3e8" id="reloadHint">R reload · 1/2/3/4 weapons</div></div>
 <div id="pause"><div class="card" style="width:min(420px,92vw);text-align:center"><div class="logo" style="font-size:36px">PAUSED</div><p class="sub">Click to jump back in. Your bots kept fighting.</p><button class="primary" id="resumeBtn" style="width:100%">Resume</button></div></div>
 <div id="menu"><div class="card">
@@ -76,6 +76,12 @@ kbd{background:#1e2a4d;border:1px solid #41538a;border-bottom-width:3px;border-r
 <select id="modeSelect" style="width:100%;padding:11px;border-radius:12px;border:1px solid #334;background:#0f1730;color:#fff;font-weight:800;font-size:16px;margin-top:4px">
 <option value="ffa">Free for all — everyone for themselves</option>
 <option value="teams">Teams 4v4 — RED vs BLUE, no friendly fire</option></select></div>
+<div style="margin-top:12px"><label style="font-size:12px;letter-spacing:2px;color:#9fb4ff">CLASS</label>
+<select id="classSelect" style="width:100%;padding:11px;border-radius:12px;border:1px solid #334;background:#0f1730;color:#fff;font-weight:800;font-size:16px;margin-top:4px">
+<option value="assault">Assault — 100 HP, rifle, balanced</option>
+<option value="scout">Scout — 85 HP, SMG, fastest</option>
+<option value="marksman">Marksman — 90 HP, sniper, long range</option>
+<option value="brute">Brute — 140 HP, shotgun, slowest tank</option></select></div>
 <div style="margin-top:12px"><label style="font-size:12px;letter-spacing:2px;color:#9fb4ff">LOADOUT SKIN</label>
 <select id="skinSelect" style="width:100%;padding:11px;border-radius:12px;border:1px solid #334;background:#0f1730;color:#fff;font-weight:800;font-size:16px;margin-top:4px">
 <option value="neon">Neon Ops — blue / green</option>
