@@ -1,4 +1,4 @@
-// klunker.io authoritative server v7: the SERVER decides hits and simulates bots.
+// klunker.io authoritative server v8: the SERVER decides hits and simulates bots.
 // Client sends only: inputs (move/yaw/pitch/weapon/crouch) and shot rays (origin+dir+weapon+map).
 // Server raycasts the ray against the exported map AABBs and victim spheres (head/body),
 // applies server-owned HP/damage, rate-limits per weapon, clamps speed (anti-teleport),
@@ -16,9 +16,18 @@ const WEAPONS = [
   { dmg: 95, interval: 1050, range: 300 },
   { dmg: 9, interval: 850, range: 70 },
 ];
+const CLASSES = {
+  assault:{hp:100, speed:1.0, weapon:0},
+  scout:{hp:85, speed:1.15, weapon:1},
+  marksman:{hp:90, speed:0.95, weapon:2},
+  brute:{hp:140, speed:0.85, weapon:3},
+};
+const CLASS_KEYS = Object.keys(CLASSES);
+function classKeyOf(k){ return CLASSES[k]?k:'assault'; }
+function maxHpOf(p){ return (p && CLASSES[p.classKey]) ? CLASSES[p.classKey].hp : 100; }
 const http = createServer((req, res) => {
-  if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, service:'klunker-authoritative-v7', rooms:rooms.size, players:[...rooms.values()].reduce((a,r)=>a+r.players.size,0)})); }
-  res.writeHead(200, {'content-type':'text/plain'}); res.end('klunker.io authoritative server v7 — connect via Socket.IO client (server-simulated bots fill every room)');
+  if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, service:'klunker-authoritative-v8', rooms:rooms.size, players:[...rooms.values()].reduce((a,r)=>a+r.players.size,0)})); }
+  res.writeHead(200, {'content-type':'text/plain'}); res.end('klunker.io authoritative server v8 — connect via Socket.IO client (server-simulated bots fill every room)');
 });
 const io = new Server(http, { cors: { origin: ORIGIN, methods: ['GET','POST'] }, transports: ['websocket','polling'] });
 const rooms = new Map();
@@ -29,7 +38,7 @@ function balanceTeam(r, excludeId){
   return c[0]<=c[1]?0:1;
 }
 const SKIN_KEYS=['neon','ember','violet','ghost'];
-function pub(p){ return {id:p.id,name:p.name,bot:!!p.bot,skin:p.skin||null,team:(p.team===0||p.team===1)?p.team:null,streak:p.streak||0,mode:p._roomMode||undefined,x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,hp:p.hp,alive:p.alive,wi:p.wi,cr:p.cr,kills:p.kills,deaths:p.deaths}; }
+function pub(p){ return {id:p.id,name:p.name,bot:!!p.bot,skin:p.skin||null,team:(p.team===0||p.team===1)?p.team:null,streak:p.streak||0,class:p.classKey||'assault',maxHp:maxHpOf(p),mode:p._roomMode||undefined,x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,hp:p.hp,alive:p.alive,wi:p.wi,cr:p.cr,kills:p.kills,deaths:p.deaths}; }
 function pickSpawn(r, self){
   let spawns = (MAPS[r.map]||MAPS.depot).spawns;
   const team = self ? self.team : null;
@@ -82,8 +91,9 @@ const TARGET_PLAYERS = 8;
 function makeBot(r, name, idx){
   const team = r.mode==='teams' ? balanceTeam(r, null) : null;
   const sp = pickSpawn(r, {team});
-  return { id:'bot-'+name, name, bot:true, x:sp.x, y:sp.y, z:sp.z, yaw:Math.PI, pitch:0, team, streak:0,
-    hp:100, alive:true, wi: idx%4, cr:false, kills:0, deaths:0, lastShot:0, lastInput:Date.now(),
+  const ck = CLASS_KEYS[idx%4];
+  return { id:'bot-'+name, name, bot:true, x:sp.x, y:sp.y, z:sp.z, yaw:Math.PI, pitch:0, team, streak:0, classKey:ck,
+    hp:CLASSES[ck].hp, alive:true, wi: CLASSES[ck].weapon, cr:false, kills:0, deaths:0, lastShot:0, lastInput:Date.now(),
     respawnAt:0, vy:0, nextShot:0, wp:null, wpDeadline:0, strafeDir: (idx%2? -1: 1), stuckSince:Date.now(), lastX:sp.x, lastZ:sp.z };
 }
 function ensureBots(r){
@@ -126,7 +136,7 @@ function applyRay(r, shooter, o, d, W, now){
   if (victim){
     const fall = 1 - 0.45*Math.min(1, bestT/90);
     const dmg = Math.max(1, Math.round(W.dmg * (head?2.1:1) * fall));
-    victim.hp -= dmg;
+    victim.hp -= dmg; victim.lastHurtAt = now;
     result = {hit:true, kill:victim.hp<=0, dmg, head, victimId:victim.id};
     if (victim.hp<=0){ victim.alive=false; victim.deaths++; shooter.kills++; shooter.streak=(shooter.streak||0)+1; victim.streak=0; victim.respawnAt = now+2000; result.streak=shooter.streak; }
     return {result, victim, head, dmg, bestT, wallT, point, dir:d};
@@ -186,7 +196,7 @@ function stepBots(r, now, dt){
       let wx=(-sin)*fwd + cos*strafe, wz=(-cos)*fwd + (-sin)*strafe;
       const wl=Math.hypot(wx,wz)||1; wx/=wl; wz/=wl;
       destX=wx; destZ=wz; // direction, not point
-      speed = dist>22 ? 9.2 : 7.4;
+      speed = (dist>22 ? 9.2 : 7.4) * (CLASSES[bot.classKey]?.speed||1);
       bot.cr = (bot.wi===2 && Math.random()<dt*0.3);
       wantYaw = bot.yaw;
       // fire through the same server-decided path as humans
@@ -217,7 +227,7 @@ function stepBots(r, now, dt){
       bot.yaw += Math.max(-3*dt, Math.min(3*dt, angNorm(wantYaw-bot.yaw)));
       bot.pitch *= 0.8;
       destX=dx/dist; destZ=dz/dist;
-      speed = dist>14 ? 9.2 : 7.4;
+      speed = (dist>14 ? 9.2 : 7.4) * (CLASSES[bot.classKey]?.speed||1);
       // stuck? hop + re-pick waypoint
       if (now-bot.stuckSince>900){
         if (Math.hypot(bot.x-bot.lastX, bot.z-bot.lastZ)<0.6 && bot.vy===0) bot.vy=7.5;
@@ -234,7 +244,7 @@ function stepBots(r, now, dt){
 
 io.on('connection', (socket) => {
   let myRoom = null;
-  socket.on('join', ({code='public', name='Player', map='depot', skin=null, mode=null}={}) => {
+  socket.on('join', ({code='public', name='Player', map='depot', skin=null, mode=null, class:classKey=null}={}) => {
     code = String(code).toUpperCase().slice(0,16); myRoom = code;
     const r = room(code);
     if (map==='lockdown'||map==='depot'||map==='docks'||map==='foundry') r.map = map;
@@ -243,8 +253,9 @@ io.on('connection', (socket) => {
     if (!prev) {
       const team = r.mode==='teams' ? balanceTeam(r, null) : null;
       const sp = pickSpawn(r, {team});
-      r.players.set(socket.id, {id:socket.id, name:String(name).slice(0,16), x:sp.x, y:sp.y, z:sp.z, yaw:Math.PI, pitch:0, hp:100, alive:true, wi:0, cr:false, kills:0, deaths:0, lastShot:0, lastInput:Date.now(), respawnAt:0, team, streak:0, skin:SKIN_KEYS.includes(skin)?skin:'neon'});
-    } else { prev.name = String(name).slice(0,16); if(SKIN_KEYS.includes(skin)) prev.skin=skin; if(r.mode==='teams' && prev.team==null) prev.team=balanceTeam(r, prev.id); if(r.mode==='ffa') prev.team=null; }
+      const ck=classKeyOf(classKey);
+      r.players.set(socket.id, {id:socket.id, name:String(name).slice(0,16), x:sp.x, y:sp.y, z:sp.z, yaw:Math.PI, pitch:0, hp:CLASSES[ck].hp, alive:true, wi:CLASSES[ck].weapon, classKey:ck, lastHurtAt:0, cr:false, kills:0, deaths:0, lastShot:0, lastInput:Date.now(), respawnAt:0, team, streak:0, skin:SKIN_KEYS.includes(skin)?skin:'neon'});
+    } else { prev.name = String(name).slice(0,16); if(SKIN_KEYS.includes(skin)) prev.skin=skin; if(CLASSES[classKey]){ prev.classKey=classKey; prev.wi=CLASSES[classKey].weapon; prev.hp=Math.min(maxHpOf(prev), Math.max(prev.hp, CLASSES[classKey].hp)); } if(r.mode==='teams' && prev.team==null) prev.team=balanceTeam(r, prev.id); if(r.mode==='ffa') prev.team=null; }
     ensureBots(r);
     socket.join(code);
     io.to(code).emit('roster', [...r.players.values()].map(p=>({...pub(p), mode:r.mode, _roomMode:r.mode})));
@@ -255,10 +266,11 @@ io.on('connection', (socket) => {
     const nx = Math.max(-39, Math.min(39, +s.x||p.x)), ny = Math.max(0, Math.min(20, +s.y||p.y)), nz = Math.max(-39, Math.min(39, +s.z||p.z));
     const dt = Math.max(16, now - (p.lastInput||now)) / 1000;
     const dist = Math.hypot(nx-p.x, ny-p.y, nz-p.z);
-    if (dist <= 14*dt + 1.5) { p.x=nx; p.y=ny; p.z=nz; resolveCollisions(r,p); }
+    const spdLim = 14*(CLASSES[p.classKey]?.speed||1) + 1.5;
+    if (dist <= spdLim) { p.x=nx; p.y=ny; p.z=nz; resolveCollisions(r,p); }
     p.lastInput = now;
     p.yaw = +s.yaw||p.yaw; p.pitch = Math.max(-1.5, Math.min(1.5, +s.pitch||p.pitch));
-    p.wi = [0,1,2,3].includes(s.wi)?s.wi:p.wi; p.cr = !!s.cr; if(SKIN_KEYS.includes(s.skin)) p.skin=s.skin;
+    p.wi = [0,1,2,3].includes(s.wi)?s.wi:p.wi; p.cr = !!s.cr; if(SKIN_KEYS.includes(s.skin)) p.skin=s.skin; if(CLASSES[s.class]){ p.classKey=s.class; }
   });
   socket.on('shot', (msg={}) => {
     if(!myRoom) return; const r = rooms.get(myRoom); const shooter = r?.players.get(socket.id); if(!shooter || !shooter.alive) return;
@@ -294,11 +306,12 @@ setInterval(() => {
   const now = Date.now();
   for(const [code, r] of rooms){
     for(const p of r.players.values()){
-      if(!p.alive && p.respawnAt && now>=p.respawnAt){ const sp=pickSpawn(r,p); p.x=sp.x; p.y=sp.y; p.z=sp.z; p.vy=0; p.wp=null; p.alive=true; p.hp=100; p.streak=0; p.lastInput=now; }
+      if(!p.alive && p.respawnAt && now>=p.respawnAt){ const sp=pickSpawn(r,p); p.x=sp.x; p.y=sp.y; p.z=sp.z; p.vy=0; p.wp=null; p.alive=true; p.hp=maxHpOf(p); p.streak=0; p.lastHurtAt=0; p.lastInput=now; }
+      if(p.alive && p.hp<maxHpOf(p) && now-(p.lastHurtAt||0)>4000) p.hp=Math.min(maxHpOf(p), p.hp+18*0.05);
     }
     stepBots(r, now, 0.05);
     io.to(code).emit('snap', [...r.players.values()].map(p=>({...pub(p), mode:r.mode, _roomMode:r.mode})));
   }
 }, 50);
 
-http.listen(PORT, () => console.log(`klunker authoritative server v7 on :${PORT} (CORS ${ORIGIN})`));
+http.listen(PORT, () => console.log(`klunker authoritative server v8 on :${PORT} (CORS ${ORIGIN})`));
