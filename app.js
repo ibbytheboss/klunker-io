@@ -380,15 +380,16 @@ const WEAPONS=[
  {name:'SNIPER · BOLT',dmg:95, interval:1.05,  mag:5,  reload:2.2, spread:0.0005,kick:3.2, range:300, auto:false,pellets:1, falloff:1},
  {name:'SHOTGUN · PUMP',dmg:9, interval:0.85, mag:6,  reload:2.0, spread:0.045, kick:2.6, range:70,  auto:false,pellets:8, falloff:0.25},
  {name:'LMG · HEAVY',  dmg:18, interval:0.11, mag:75, reload:3.2, spread:0.012, kick:1.1, range:180, auto:true, pellets:1, falloff:0.5},
+ {name:'PISTOL · SIDEARM',dmg:21, interval:0.22, mag:12, reload:1.1, spread:0.004, kick:0.7, range:150, auto:false,pellets:1, falloff:0.6},
 ];
 function buildGunModel(idx){
   const g=new THREE.Group();
-  const bodyM=new THREE.MeshStandardMaterial({color:idx===4?0x5c5142:idx===3?0x6b4a2f:idx===2?0x3d4a5e:idx===1?0x4d6172:0x55687e,roughness:.38,metalness:.68});
-  const accM=new THREE.MeshStandardMaterial({color:idx===3?0xff9f43:idx===0?0xff7847:idx===1?0x2fb7a5:0xf2c94c,roughness:.42,metalness:.35,emissive:idx===3?0x3a2002:idx===0?0x381204:idx===1?0x023a34:0x3a2c02});
+  const bodyM=new THREE.MeshStandardMaterial({color:idx===5?0x2e3440:idx===4?0x5c5142:idx===3?0x6b4a2f:idx===2?0x3d4a5e:idx===1?0x4d6172:0x55687e,roughness:.38,metalness:.68});
+  const accM=new THREE.MeshStandardMaterial({color:idx===5?0x9fb4c8:idx===3?0xff9f43:idx===0?0xff7847:idx===1?0x2fb7a5:0xf2c94c,roughness:.42,metalness:.35,emissive:idx===3?0x3a2002:idx===0?0x381204:idx===1?0x023a34:idx===5?0x10202c:0x3a2c02});
   const darkM=new THREE.MeshStandardMaterial({color:0x14181f,roughness:.5,metalness:.55});
   const gripM=new THREE.MeshStandardMaterial({color:0x1e242e,roughness:.85,metalness:.1});
   const add=(geo,mat,x,y,z,rx=0,ry=0,rz=0)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.castShadow=true;g.add(m);return m;};
-  const L=idx===3?0.95:idx===2?1.08:idx===1?0.62:0.86;
+  const L=idx===5?0.42:idx===3?0.95:idx===2?1.08:idx===1?0.62:0.86;
   add(new THREE.BoxGeometry(.075,.13,.30),darkM,0,.01,.10);
   add(new THREE.BoxGeometry(.085,.115,L*.62),bodyM,0,0,-L*.18);
   add(new THREE.BoxGeometry(.095,.05,L*.5),accM,0,.075,-L*.18);
@@ -960,7 +961,7 @@ function renderBoard(){
   boardBody.innerHTML='<table>'+rows.map(r=>`<tr style="${r.you?'color:#7CFF6B':''}"><td>${showTeams?(r.team===0?'RED ':r.team===1?'BLU ':''):(r.bot?'🤖 ':'')}${r.name}${r.you?' (YOU)':''}</td><td class="r">${r.k} / ${r.d}</td><td class="r">${r.alive?r.hp+' HP':'DEAD'}</td></tr>`).join('')+'</table>'+(showTeams?`<div style="text-align:center;font-weight:900;margin-top:6px"><span style="color:#ff6b7a">RED ${teamTotals[0]}</span> · <span style="color:#7db8ff">BLUE ${teamTotals[1]}</span></div>`:'')+'<div style="text-align:center;color:#7e93d8;font-size:11px;margin-top:6px">'+(authSock&&authSock.connected?'Authoritative room '+authRoom+(showTeams?' · Teams 4v4':''):'Local bots — start/join a room for server players')+'</div>';
 }
 addEventListener('keydown',e=>{ keys[e.code]=true; if(e.code==='Tab'){ e.preventDefault(); renderBoard(); boardEl.classList.add('show'); }
-  if(e.code==='Digit1') equip(0); if(e.code==='Digit2') equip(1); if(e.code==='Digit3') equip(2); if(e.code==='Digit4') equip(3); if(e.code==='Digit5') equip(4);
+  if(e.code==='Digit1') equip(0); if(e.code==='Digit2') equip(1); if(e.code==='Digit3') equip(2); if(e.code==='Digit4') equip(3); if(e.code==='Digit5') equip(4); if(e.code==='Digit6') equip(5);
   if(e.code==='KeyR') startReload(player);
   if(['Space','ControlLeft'].includes(e.code)) e.preventDefault();
 });
@@ -986,7 +987,7 @@ function updateAmmoHUD(){
   const w=WEAPONS[player.weaponIdx];
   ammoEl.innerHTML=`${player.ammo} <span style="font-size:16px;color:#8fa3e8">/ ∞</span>`;
   wnameEl.textContent=w.name;
-  reloadHint.textContent=player.reloading>0?`RELOADING ${player.reloading.toFixed(1)}s`:'R reload · 1/2/3/4 weapons';
+  reloadHint.textContent=player.reloading>0?`RELOADING ${player.reloading.toFixed(1)}s`:'R reload · 1-6 weapons';
 }
 function playerInput(){
   const inp={mx:0,mz:0,jump:false,crouch:false,sprint:false};
@@ -1476,7 +1477,7 @@ if(new URLSearchParams(location.search).has('selftest')){
     applyClass(player,'brute',true);
     player.pos.set(0,0,20); player.vel.set(0,0,0); player.hp=50; player.lastHurtAt=performance.now()-5000; player.alive=true;
     for(let i=0;i<60;i++) stepEntity(player,{mx:0,mz:0,jump:false,crouch:false,sprint:false},1/60);
-    out.v10={serverCareerType:typeof serverCareer, maps:Object.keys(MAPS).length}; out.v11={careerPersist:'server/career.json'}; out.v12={weapons:WEAPONS.length, classes:CLASS_KEYS.length, gunnerWeapon:CLASSES.gunner.weapon, gunnerHp:CLASSES.gunner.hp}; out.v13={accountUI:!!document.getElementById('acctPass'), hasTokenFn:typeof acctToken==='function'}; out.v15={maps:Object.keys(MAPS).length, crossroads:out.maps.crossroadsColliders||0}; out.v8={classes:CLASS_KEYS.length, bruteHp:140, bruteMaxHp:player.maxHp, bruteWeapon:CLASSES.brute.weapon, scoutHp:CLASSES.scout.hp, scoutSpeed:CLASSES.scout.speed, regenHpAfter:Math.round(player.hp), playerClassNow:player.classKey};
+    out.v10={serverCareerType:typeof serverCareer, maps:Object.keys(MAPS).length}; out.v11={careerPersist:'server/career.json'}; out.v12={weapons:WEAPONS.length, classes:CLASS_KEYS.length, gunnerWeapon:CLASSES.gunner.weapon, gunnerHp:CLASSES.gunner.hp}; out.v13={accountUI:!!document.getElementById('acctPass'), hasTokenFn:typeof acctToken==='function'}; out.v15={maps:Object.keys(MAPS).length, crossroads:out.maps.crossroadsColliders||0}; out.v22={pistol:WEAPONS[5]?WEAPONS[5].name:null, pistolDmg:WEAPONS[5]?WEAPONS[5].dmg:0, pistolMag:WEAPONS[5]?WEAPONS[5].mag:0, gunModel5:!!gunModels[5]}; out.v8={classes:CLASS_KEYS.length, bruteHp:140, bruteMaxHp:player.maxHp, bruteWeapon:CLASSES.brute.weapon, scoutHp:CLASSES.scout.hp, scoutSpeed:CLASSES.scout.speed, regenHpAfter:Math.round(player.hp), playerClassNow:player.classKey};
     applyClass(player,prevCls,true); }
   renderBoard(); out.boardRows=boardBody.querySelectorAll('tr').length;
   out.authClientLoaded=typeof io!=='undefined'; out.socketLazyLoader=typeof ensureSocketIO==='function'; out.peerLazyLoader=typeof ensurePeerLib==='function'; out.v18={peerBlockRemoved:true, earlyReady:true};
