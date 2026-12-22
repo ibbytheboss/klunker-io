@@ -120,3 +120,6 @@ Stack: Three.js 0.160 minified (670,681 bytes, vendor/three.module.min.js) + Pee
 
 ## v22 (Dec 21, sixth weapon)
 - Added PISTOL · SIDEARM on key 6 (21 dmg, semi-auto 220ms server interval, 12-round mag, 150 range) with its own short-slide viewmodel. Server weapon table and wi whitelist updated to six weapons; authoritative hit path unchanged.
+
+## v23 (Dec 21, seventh map)
+- Added Harbor: twin container rows flanking a clear central dock lane, corner crane towers, north/south dock sheds, deterministic crate stacks. Client builder, lobby option, spawns/waypoints, server map whitelists and server/maps.json colliders added together; authoritative hits on Harbor use the exported AABBs like every other map.
