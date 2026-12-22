@@ -65,6 +65,10 @@ kbd{background:#1e2a4d;border:1px solid #41538a;border-bottom-width:3px;border-r
 <div class="sub">Krunker, rebuilt faster and prettier. Custom WebGL engine feel: tight bhop/slide movement, pooled tracers &amp; particles, procedural map, bots always on — plus hosted authoritative rooms (server decides every hit).</div>
 <label style="font-size:12px;letter-spacing:2px;color:#9fb4ff">CALLSIGN</label>
 <input id="name" value="Ibby" maxlength="16">
+<div style="margin-top:10px"><label style="font-size:12px;letter-spacing:2px;color:#9fb4ff">ACCOUNT PASSWORD (OPTIONAL — PROTECTS YOUR CAREER)</label>
+<input id="acctPass" type="password" placeholder="Leave blank to play as guest" style="width:100%;padding:11px;border-radius:12px;border:1px solid #334;background:#0f1730;color:#fff;font-size:16px;margin-top:4px"></div>
+<div class="row"><button class="secondary" id="acctLoginBtn">Sign in</button><button class="ghost" id="acctRegBtn">Register account</button></div>
+<div id="acctStatus" style="font-size:12px;color:#7e93d8;margin-top:4px;min-height:16px"></div>
 <div class="row"><button class="primary" id="playBtn">▶ Play now</button><button class="ghost" id="settingsBtn" style="flex:0 0 130px">Settings</button></div>
 <div style="margin-top:12px"><label style="font-size:12px;letter-spacing:2px;color:#9fb4ff">MAP</label>
 <select id="mapSelect" style="width:100%;padding:11px;border-radius:12px;border:1px solid #334;background:#0f1730;color:#fff;font-weight:800;font-size:16px;margin-top:4px">
