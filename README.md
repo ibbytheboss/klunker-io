@@ -114,3 +114,6 @@ Stack: Three.js 0.160 minified (670,681 bytes, vendor/three.module.min.js) + Pee
 
 ## v20 (Dec 21, restart-surviving sessions)
 - Login tokens are now deterministic HMACs derived from the account's stored salt+hash instead of an in-memory map. A token issued before a server restart/redeploy still validates afterward, so signed-in players no longer have to re-login after a restart. Tokens issued before v20 were in-memory only and stop working once, requiring one fresh sign-in.
+
+## v21 (Dec 21, CORS fix)
+- Independent review found the v19 warm-up fetch was blocked from the browser: the HTTP handler sent no `Access-Control-Allow-Origin`. All HTTP responses now carry CORS headers (Origin env or `*`) and `OPTIONS` preflight returns 204, so the page-load `/health` warm-up and account POSTs work from the GitHub Pages origin.
