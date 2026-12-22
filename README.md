@@ -9,7 +9,7 @@ Overrides: `?auto=1` attract demo, `?selftest=1` deterministic checks (prints SE
 ## What's in it
 - Custom engine layer in `app.js`: instanced map (one draw call per material), pooled tracers/particles/muzzle flash, procedural canvas textures (no asset downloads), one shadow sun, ACES tone mapping + fog, adaptive pixel ratio, procedural WebAudio gunfire (no audio assets), distant skyline + clouds backdrop.
 - Movement: Quake-style friction/acceleration, bunny-hop momentum, crouch-slide boosts, coyote time + jump buffering.
-- Guns: Rifle auto, SMG rapid, Sniper scoped (right-click), Shotgun pump with 8 server-decided pellets (key 4). Recoil, tracers, hitmarkers, killfeed, reload animation.
+- Guns: Rifle auto, SMG rapid, Sniper scoped (right-click), Shotgun pump with 8 server-decided pellets (key 4). Modes: Free for all, or Teams 4v4 (RED vs BLUE, no friendly fire) with killstreak announcements. Recoil, tracers, hitmarkers, killfeed, reload animation.
 - 7 bots running the same controller (waypoints, LOS, reaction-delayed aim). Arena never empty.
 - Multiplayer now: hosted authoritative rooms by default (Create room -> share KL-#### code -> Join room) on `klunker-server.onrender.com`. Bots fill every room locally.
 - Authoritative server in `server/` (Node + Socket.IO, 20Hz snapshots, clamped inputs, /health, Dockerfile + fly.toml for Fly.io).
@@ -48,3 +48,9 @@ Stack: Three.js 0.160 minified (670,681 bytes, vendor/three.module.min.js) + Pee
 - Player identity: callsign now persists in localStorage, four loadout skins (Neon Ops, Ember, Violet, Ghost) tint your character body, are saved in Settings, and are broadcast in authoritative joins/inputs and PeerJS state so opponents see your skin. Remote players get stable name-derived colours.
 - Career profile: matches, kills, deaths, best match and level (1 per 25 career kills) persist in `klunker.career` on this browser and show under the lobby card. Career credits only count once a match has started, so menu-orbit bot fights do not inflate stats.
 - Server now reports `klunker-authoritative-v6` on /health, accepts weapon index 3, and includes each player's skin in roster/snapshots.
+
+## v7 (Dec 21, teams + Foundry + streaks iteration)
+- Team mode: lobby MODE picker (Free for all / Teams 4v4). With Teams selected, players and bots balance 4v4, team tints show on bodies and the minimap, the Tab board groups RED vs BLUE with team frag totals, and the authoritative server skips teammates in hit resolution and bot targeting (no friendly fire, server-enforced). Local bots use the same team assignment when playing offline.
+- Fourth map Foundry: furnace halls flanking a clear central lane, corner furnace stacks, side container rows and offset low cover. `server/maps.json` carries its 67 colliders, 10 spawns and 15 waypoints dumped from the running client, so server raycasts, collisions and bot routes match the playable map.
+- Killstreaks: consecutive kills announce DOUBLE KILL, TRIPLE KILL, QUAD KILL, RAMPAGE, UNSTOPPABLE and GODLIKE in the feed, with a centre-screen banner and sound for your own streaks. The server tracks each player's streak, resets it on death/respawn, and returns it in hit results so authoritative play announces identically.
+- Server now reports `klunker-authoritative-v7` on /health.
