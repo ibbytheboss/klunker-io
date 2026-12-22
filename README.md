@@ -129,3 +129,8 @@ Stack: Three.js 0.160 minified (670,681 bytes, vendor/three.module.min.js) + Pee
 
 ## v25 (Dec 21, parallel module preload)
 - Added `<link rel=modulepreload>` for `vendor/three.module.min.js` and `app.js` in the document head, so the engine (655KB) and game module begin downloading in parallel with the lobby HTML/CSS instead of only after the body scripts are reached. The importmap and module script remain at the end of body unchanged in behavior.
+
+## v26 (Dec 21, ninth map)
+- Added Vault: a concentric strongroom ring with centred entry gaps around a split central vault chamber flanking a clear north-south lane, corner strongrooms, vault-door pillars and deterministic crate stacks. Distinct layout from the eight existing maps; client builder (`buildVault`), lobby option, spawns/waypoints, both server map whitelists and `server/maps.json` colliders shipped together.
+- Vault carries 68 colliders, 10 spawns and 15 waypoints dumped from the running client into `server/maps.json`, so authoritative raycasts, collisions and bot routes match the playable map. The other eight maps' dumped colliders were unchanged. Self-test reports `vaultColliders: 68` and `vaultLaneClear: true` (no tall box in the x -3.4..3.4, z -24..24 lane) and still passes overall.
+- Verified end to end: `node --check` clean on `app.js` and `server/server.mjs`, headless `?selftest=1` PASS, GitHub Pages serving the new `index.html`/`app.js` hashes, Render `/health` reporting `klunker-authoritative-v26` with `durable:true, durableLoaded:true`, and a tester-owned public hit on Vault (tester VaultT26x, rifle wi0, chest ray at 26.2m, origin near the shooter's server eye; server returned `hit:true, dmg:21` on bot-Clutch, 140 -> 119 HP). No FPS claim is made from headless runs.
