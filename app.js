@@ -51,7 +51,9 @@ function renderCareer(){
   const el=document.getElementById('careerLine'); if(!el) return;
   el.textContent=`Career · Lv ${careerLevel()} · ${CAREER.matches} matches · ${CAREER.kills} kills · ${CAREER.deaths} deaths · best match ${CAREER.bestKills} kills`;
 }
-let maxDPR=Math.min(SETTINGS.dpr||1.25,1.5);
+// v8.1 perf: migrate bloated saved resolution (old 1.75 default) down; cap initial DPR at 1.25
+if((SETTINGS.dpr||0)>=1.5){ SETTINGS.dpr=1.25; try{localStorage.setItem('klunker.settings',JSON.stringify(SETTINGS))}catch(e){} }
+let maxDPR=Math.min(SETTINGS.dpr||1.25,1.25);
 renderer.setPixelRatio(Math.min(devicePixelRatio,maxDPR));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -68,7 +70,7 @@ const hemi=new THREE.HemisphereLight(0xbdd8ff,0x8a6f4d,1.35); scene.add(hemi);
 const fill=new THREE.DirectionalLight(0x88aaff,.5); fill.position.set(-40,30,-35); scene.add(fill);
 const sun=new THREE.DirectionalLight(0xffe3b3,3.1);
 sun.position.set(45,70,25); sun.castShadow=true;
-sun.shadow.mapSize.set(2048,2048);
+sun.shadow.mapSize.set(1024,1024);
 sun.shadow.camera.left=-55; sun.shadow.camera.right=55; sun.shadow.camera.top=55; sun.shadow.camera.bottom=-55;
 sun.shadow.camera.near=5; sun.shadow.camera.far=180; sun.shadow.bias=-0.0004;
 scene.add(sun); scene.add(sun.target); sun.castShadow=SETTINGS.shadows!==false;
@@ -1167,11 +1169,10 @@ function animate(){
   const rawDt=clock.getDelta(); const dt=Math.min(rawDt,.05);
   // fps + adaptive pixel ratio
   fpsFrames++; fpsTime+=rawDt;
-  if(fpsTime>=.5){ fpsShown=Math.round(fpsFrames/fpsTime); fpsFrames=0; fpsTime=0;
+  if(fpsTime>=.25){ fpsShown=Math.round(fpsFrames/fpsTime); fpsFrames=0; fpsTime=0;
     fpsEl.textContent=`${fpsShown} FPS`;
     const pr=renderer.getPixelRatio(); const cap=Math.min(devicePixelRatio,maxDPR);
-    if(fpsShown<40&&pr>0.75){ renderer.setPixelRatio(Math.max(0.75,pr-.5)); }
-    else if(fpsShown<50&&pr>0.75){ renderer.setPixelRatio(Math.max(0.75,pr-.25)); }
+    if(fpsShown<50&&pr>0.6){ renderer.setPixelRatio(Math.max(0.6,pr-.25)); }
     else if(fpsShown>59&&pr<cap){ renderer.setPixelRatio(Math.min(cap,pr+.15)); }
   }
   const now=performance.now();
