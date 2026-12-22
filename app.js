@@ -142,12 +142,12 @@ function addBox(cx,by,cz,sx,sy,sz,mat='concrete',ry=0,collide=true){
   return {p,s};
 }
 function buildMap(id){
-  currentMap = (id==='lockdown'||id==='docks'||id==='foundry') ? id : 'depot';
+  currentMap = (id==='lockdown'||id==='docks'||id==='foundry'||id==='skyline') ? id : 'depot';
   clearMap();
   buildLayout(currentMap);
 }
 function buildLayout(which){
-  if(which==='depot'){ buildDepot(); } else if(which==='docks'){ buildDocks(); } else if(which==='foundry'){ buildFoundry(); } else { buildLockdown(); }
+  if(which==='depot'){ buildDepot(); } else if(which==='docks'){ buildDocks(); } else if(which==='foundry'){ buildFoundry(); } else if(which==='skyline'){ buildSkyline(); } else { buildLockdown(); }
   emitMapMeshes();
 }
 function buildDepot(){
@@ -254,6 +254,31 @@ function buildFoundry(){
   for(let z=-36;z<=36;z+=6) addBox(0,0.02,z,1.4,0.04,3,'accent',0,false);
   for(let x=-36;x<=36;x+=9){ addBox(x,0.02,-3.6,4,.04,.5,'yellow',0,false); addBox(x,0.02,3.6,4,.04,.5,'yellow',0,false); }
 }
+
+function buildSkyline(){
+  // Rooftop arena: perimeter parapets, two roof blocks flanking a clear central lane (x -3.4..3.4, z -24..24 tall-box free), corner towers, crates.
+  addBox(0,-1,0,84,1,84,'floor');
+  const H=7,T=1.2,W=40;
+  addBox(0,0,-W,84,H,T,'concrete'); addBox(0,0,W,84,H,T,'concrete');
+  addBox(-W,0,0,T,H,84,'concrete'); addBox(W,0,0,T,H,84,'concrete');
+  // flanking roof blocks (kept clear of central lane)
+  addBox(-20,0,-18,18,5,16,'concrete'); addBox(-20,5,-18,19.4,.6,17.4,'accent');
+  addBox(20,0,18,18,5,16,'concrete'); addBox(20,5,18,19.4,.6,17.4,'accent2');
+  addBox(-20,0,20,16,3.5,10,'metal'); addBox(20,0,-20,16,3.5,10,'metal');
+  for(let i=0;i<5;i++) addBox(-29+i*1.8,0,-14,1.8,(i+1)*1.0,4,'metal');
+  for(let i=0;i<5;i++) addBox(29-i*1.8,0,14,1.8,(i+1)*1.0,4,'metal');
+  for(const [x,z] of [[-34,-34],[34,-34],[-34,34],[34,34]]){ addBox(x,0,z,3.5,10,3.5,'dark'); addBox(x,10,z,4.8,.6,4.8,'yellow'); }
+  // offset low cover (low walls allowed near lane edges, tall cover kept off-centre)
+  addBox(-9,0,-6,10,1.4,2,'concrete'); addBox(9,0,6,10,1.4,2,'concrete');
+  addBox(-9,0,12,2,1.4,8,'concrete'); addBox(9,0,-12,2,1.4,8,'concrete');
+  addBox(-14,0,26,12,2.6,3,'accent'); addBox(14,0,-26,12,2.6,3,'accent2');
+  addBox(-14,2.6,26,12,2.6,3,'metal'); addBox(14,2.6,-26,12,2.6,3,'metal');
+  const crates=[[-8,0,-16],[10,0,-14],[-24,0,-4],[24,0,4],[-24,0,12],[24,0,-12],[-6,0,20],[6,0,-20],[-34,0,0],[34,0,0],[-6,0,-24],[6,0,24]];
+  for(let ci=0;ci<crates.length;ci++){ const [x,,z]=crates[ci]; addBox(x,0,z,2.4,2.4,2.4,'crate'); if(ci%5<3) addBox(x,2.4,z,2.4,2.4,2.4,'crate'); }
+  for(let z=-36;z<=36;z+=6) addBox(0,0.02,z,1.4,0.04,3,'yellow',0,false);
+  for(let x=-36;x<=36;x+=9){ addBox(x,0.02,-4,4,.04,.6,'white',0,false); addBox(x,0.02,4,4,.04,.6,'white',0,false); }
+}
+
 function emitMapMeshes(){
   // instanced meshes (1 draw call per material)
   const unit=new THREE.BoxGeometry(1,1,1);
@@ -541,6 +566,8 @@ const MAPS={
         waypoints:[[-30,-30],[30,-30],[-30,30],[30,30],[0,-18],[0,18],[-24,0],[24,0],[0,0],[-18,-22],[18,22],[-30,10],[30,-10],[-12,-14],[12,14]]},
  foundry:{spawns:[[-32,0,-32],[32,0,-32],[-32,0,32],[32,0,32],[0,0,-34],[0,0,34],[-34,0,0],[34,0,0],[-20,0,14],[20,0,-14]],
         waypoints:[[-30,-30],[30,-30],[-30,30],[30,30],[0,-20],[0,20],[-24,0],[24,0],[0,0],[-14,-12],[14,12],[-28,10],[28,-10],[-6,-14],[6,14]]},
+ skyline:{spawns:[[-32,0,-32],[32,0,-32],[-32,0,32],[32,0,32],[0,0,-34],[0,0,34],[-34,0,0],[34,0,0],[-20,0,14],[20,0,-14]],
+        waypoints:[[-30,-30],[30,-30],[-30,30],[30,30],[0,-20],[0,20],[-24,0],[24,0],[0,0],[-14,-14],[14,14],[-28,8],[28,-8],[-8,-18],[8,18]]},
 };
 const SPAWNS=MAPS.depot.spawns;
 function spawnPoint(ent){
@@ -1372,6 +1399,9 @@ if(new URLSearchParams(location.search).has('selftest')){
   buildMap('foundry');
   out.maps.foundryColliders=colliders.length;
   out.maps.foundryLaneClear=colliders.every(b=> !(b.min.x<3.4&&b.max.x>-3.4&&b.min.z>-24&&b.max.z<24&&b.max.y>2.5));
+  buildMap('skyline');
+  out.maps.skylineColliders=colliders.length;
+  out.maps.skylineLaneClear=colliders.every(b=> !(b.min.x<3.4&&b.max.x>-3.4&&b.min.z>-24&&b.max.z<24&&b.max.y>2.5));
   buildMap('depot');
   out.maps.depotColliders=colliders.length; out.maps.restored=currentMap;
   renderer.info.reset(); renderer.render(scene,camera);
@@ -1392,7 +1422,7 @@ if(new URLSearchParams(location.search).has('selftest')){
     applyClass(player,prevCls,true); }
   renderBoard(); out.boardRows=boardBody.querySelectorAll('tr').length;
   out.authClientLoaded=typeof io!=='undefined';
-  out.ok = out.groundSpeed>5 && out.bhopMaxSpeed>=5.5 && out.combat.shots>=3 && out.combat.botHp<100 && out.maps.lockdownColliders>20 && out.maps.laneClear && out.maps.docksColliders>40 && out.maps.docksLaneClear && out.maps.restored==='depot' && out.authClientLoaded && out.boardRows>=8 && out.drawCalls>0 && out.drawCalls<500 && out.v6.weapons===4 && out.v6.shotgunPellets===8 && out.v6.skins>=4 && out.maps.foundryColliders>40 && out.maps.foundryLaneClear && out.v7.enemyBot1===true && out.v7.friendlyBot0===false && out.v7.streakAfterKill===3 && out.v7.maps===4 && out.v8.classes===4 && out.v8.bruteMaxHp===140 && out.v8.bruteWeapon===3 && out.v8.regenHpAfter>50;
+  out.ok = out.groundSpeed>5 && out.bhopMaxSpeed>=5.5 && out.combat.shots>=3 && out.combat.botHp<100 && out.maps.lockdownColliders>20 && out.maps.laneClear && out.maps.docksColliders>40 && out.maps.docksLaneClear && out.maps.restored==='depot' && out.authClientLoaded && out.boardRows>=8 && out.drawCalls>0 && out.drawCalls<500 && out.v6.weapons===4 && out.v6.shotgunPellets===8 && out.v6.skins>=4 && out.maps.foundryColliders>40 && out.maps.foundryLaneClear && out.v7.enemyBot1===true && out.v7.friendlyBot0===false && out.v7.streakAfterKill===3 && out.v7.maps>=4 && out.maps.skylineColliders>40 && out.maps.skylineLaneClear && out.v8.classes===4 && out.v8.bruteMaxHp===140 && out.v8.bruteWeapon===3 && out.v8.regenHpAfter>50;
   const pre=document.createElement('pre'); pre.id='selftest'; pre.textContent='SELFTEST '+JSON.stringify(out);
   document.body.appendChild(pre);
   document.title='SELFTEST '+(out.ok?'PASS':'FAIL');
