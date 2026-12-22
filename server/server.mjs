@@ -1,4 +1,4 @@
-// klunker.io authoritative server v5: the SERVER decides hits and simulates bots.
+// klunker.io authoritative server v6: the SERVER decides hits and simulates bots.
 // Client sends only: inputs (move/yaw/pitch/weapon/crouch) and shot rays (origin+dir+weapon+map).
 // Server raycasts the ray against the exported map AABBs and victim spheres (head/body),
 // applies server-owned HP/damage, rate-limits per weapon, clamps speed (anti-teleport),
@@ -14,15 +14,17 @@ const WEAPONS = [
   { dmg: 24, interval: 95,  range: 200 },
   { dmg: 13, interval: 55,  range: 140 },
   { dmg: 95, interval: 1050, range: 300 },
+  { dmg: 9, interval: 850, range: 70 },
 ];
 const http = createServer((req, res) => {
-  if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, service:'klunker-authoritative-v5', rooms:rooms.size, players:[...rooms.values()].reduce((a,r)=>a+r.players.size,0)})); }
-  res.writeHead(200, {'content-type':'text/plain'}); res.end('klunker.io authoritative server v5 — connect via Socket.IO client (server-simulated bots fill every room)');
+  if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, service:'klunker-authoritative-v6', rooms:rooms.size, players:[...rooms.values()].reduce((a,r)=>a+r.players.size,0)})); }
+  res.writeHead(200, {'content-type':'text/plain'}); res.end('klunker.io authoritative server v6 — connect via Socket.IO client (server-simulated bots fill every room)');
 });
 const io = new Server(http, { cors: { origin: ORIGIN, methods: ['GET','POST'] }, transports: ['websocket','polling'] });
 const rooms = new Map();
 function room(code){ if(!rooms.has(code)) rooms.set(code,{players:new Map(),startedAt:Date.now(),map:'depot',code}); return rooms.get(code); }
-function pub(p){ return {id:p.id,name:p.name,bot:!!p.bot,x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,hp:p.hp,alive:p.alive,wi:p.wi,cr:p.cr,kills:p.kills,deaths:p.deaths}; }
+const SKIN_KEYS=['neon','ember','violet','ghost'];
+function pub(p){ return {id:p.id,name:p.name,bot:!!p.bot,skin:p.skin||null,x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,hp:p.hp,alive:p.alive,wi:p.wi,cr:p.cr,kills:p.kills,deaths:p.deaths}; }
 function pickSpawn(r, self){
   const spawns = (MAPS[r.map]||MAPS.depot).spawns; let best=spawns[0], bd=-1;
   for(const s of spawns){ let md=1e18; for(const o of r.players.values()){ if(o!==self&&o.alive) md=Math.min(md, Math.hypot(o.x-s[0],o.y-s[1],o.z-s[2])); } if(md>bd){bd=md;best=s;} }
@@ -69,7 +71,7 @@ const TARGET_PLAYERS = 8;
 function makeBot(r, name, idx){
   const sp = pickSpawn(r, null);
   return { id:'bot-'+name, name, bot:true, x:sp.x, y:sp.y, z:sp.z, yaw:Math.PI, pitch:0,
-    hp:100, alive:true, wi: idx%3, cr:false, kills:0, deaths:0, lastShot:0, lastInput:Date.now(),
+    hp:100, alive:true, wi: idx%4, cr:false, kills:0, deaths:0, lastShot:0, lastInput:Date.now(),
     respawnAt:0, vy:0, nextShot:0, wp:null, wpDeadline:0, strafeDir: (idx%2? -1: 1), stuckSince:Date.now(), lastX:sp.x, lastZ:sp.z };
 }
 function ensureBots(r){
@@ -93,8 +95,7 @@ function losClearSrv(o, t, boxes){
   return best >= dist-0.05;
 }
 // Returns {result, victim, head, dmg, bestT, wallT, point, dir}
-function applyShot(r, shooter, o, d, wi, now){
-  const W = WEAPONS[wi];
+function applyRay(r, shooter, o, d, W, now){
   const boxes = (MAPS[r.map]||MAPS.depot).boxes;
   let wallT = W.range;
   for (const b of boxes){ const t=rayBox(o,d,b); if (t>=0 && t<wallT) wallT=t; }
@@ -118,6 +119,26 @@ function applyShot(r, shooter, o, d, wi, now){
     return {result, victim, head, dmg, bestT, wallT, point, dir:d};
   }
   return {result, victim:null, head:false, dmg:0, bestT:wallT, wallT, point, dir:d};
+}
+function applyShot(r, shooter, o, d, wi, now){
+  const W = WEAPONS[wi];
+  const pellets = wi===3 ? 8 : 1;
+  let agg=null;
+  for(let pi=0; pi<pellets; pi++){
+    let dd=d;
+    if(pi>0){
+      dd=[d[0]+(Math.random()*2-1)*0.055, d[1]+(Math.random()*2-1)*0.055, d[2]+(Math.random()*2-1)*0.055];
+      const L=Math.hypot(dd[0],dd[1],dd[2])||1; dd=[dd[0]/L,dd[1]/L,dd[2]/L];
+    }
+    const res = applyRay(r, shooter, o, dd, W, now);
+    if(!agg){ agg=res; }
+    else {
+      agg.dmg=(agg.dmg||0)+(res.dmg||0);
+      if(res.result.hit){ agg.result={hit:true, kill:agg.result.kill||res.result.kill, dmg:agg.dmg, head:agg.head||res.head, victimId:(res.victim||agg.victim||{}).id}; if(!agg.victim && res.victim){agg.victim=res.victim; agg.head=res.head;} if(res.head&&res.victim===agg.victim) agg.head=true; if(agg.victim&&agg.victim.hp<=0) agg.result.kill=true; }
+      if(res.point && (!agg.point || Math.hypot(res.point[0]-o[0],res.point[1]-o[1],res.point[2]-o[2]) < Math.hypot(agg.point[0]-o[0],agg.point[1]-o[1],agg.point[2]-o[2]))) agg.point=res.point;
+    }
+  }
+  return agg;
 }
 function angNorm(a){ while(a>Math.PI)a-=Math.PI*2; while(a<-Math.PI)a+=Math.PI*2; return a; }
 function stepBots(r, now, dt){
@@ -143,7 +164,7 @@ function stepBots(r, now, dt){
       const aimYaw=Math.atan2(-dx,-dz);
       bot.yaw += Math.max(-3*dt, Math.min(3*dt, angNorm(aimYaw-bot.yaw)*Math.min(1,dt*10)));
       bot.pitch = Math.max(-1, Math.min(1, Math.atan2((vis.y+1.05)-(bot.y+1.45), dist)));
-      const pref = bot.wi===2?24: bot.wi===1?9:15;
+      const pref = bot.wi===3?7: bot.wi===2?24: bot.wi===1?9:15;
       const fwd = dist>pref+2 ? 1 : (dist<pref-3 ? -0.6 : 0);
       const strafe = bot.strafeDir * (dist<20?1:0.3);
       if (Math.random()<dt*0.4) bot.strafeDir*=-1;
@@ -162,7 +183,7 @@ function stepBots(r, now, dt){
         const aim=[vis.x, vis.y+(vis.cr?0.8:1.15), vis.z];
         let vx=aim[0]-eye[0], vy=aim[1]-eye[1], vz=aim[2]-eye[2];
         const L=Math.hypot(vx,vy,vz)||1; vx/=L; vy/=L; vz/=L;
-        const errBase = bot.wi===2?0.012: bot.wi===1?0.05:0.032;
+        const errBase = bot.wi===3?0.055: bot.wi===2?0.012: bot.wi===1?0.05:0.032;
         const err = errBase*(1+dist/60);
         const rx=Math.cos(bot.yaw), rz=-Math.sin(bot.yaw);
         vx += rx*(Math.random()*2-1)*err; vz += rz*(Math.random()*2-1)*err; vy += (Math.random()*2-1)*err*0.7;
@@ -200,15 +221,15 @@ function stepBots(r, now, dt){
 
 io.on('connection', (socket) => {
   let myRoom = null;
-  socket.on('join', ({code='public', name='Player', map='depot'}={}) => {
+  socket.on('join', ({code='public', name='Player', map='depot', skin=null}={}) => {
     code = String(code).toUpperCase().slice(0,16); myRoom = code;
     const r = room(code);
     if (map==='lockdown'||map==='depot'||map==='docks') r.map = map;
     const prev = r.players.get(socket.id);
     if (!prev) {
       const sp = pickSpawn(r, null);
-      r.players.set(socket.id, {id:socket.id, name:String(name).slice(0,16), x:sp.x, y:sp.y, z:sp.z, yaw:Math.PI, pitch:0, hp:100, alive:true, wi:0, cr:false, kills:0, deaths:0, lastShot:0, lastInput:Date.now(), respawnAt:0});
-    } else prev.name = String(name).slice(0,16);
+      r.players.set(socket.id, {id:socket.id, name:String(name).slice(0,16), x:sp.x, y:sp.y, z:sp.z, yaw:Math.PI, pitch:0, hp:100, alive:true, wi:0, cr:false, kills:0, deaths:0, lastShot:0, lastInput:Date.now(), respawnAt:0, skin:SKIN_KEYS.includes(skin)?skin:'neon'});
+    } else { prev.name = String(name).slice(0,16); if(SKIN_KEYS.includes(skin)) prev.skin=skin; }
     ensureBots(r);
     socket.join(code);
     io.to(code).emit('roster', [...r.players.values()].map(pub));
@@ -222,12 +243,12 @@ io.on('connection', (socket) => {
     if (dist <= 14*dt + 1.5) { p.x=nx; p.y=ny; p.z=nz; resolveCollisions(r,p); }
     p.lastInput = now;
     p.yaw = +s.yaw||p.yaw; p.pitch = Math.max(-1.5, Math.min(1.5, +s.pitch||p.pitch));
-    p.wi = [0,1,2].includes(s.wi)?s.wi:p.wi; p.cr = !!s.cr;
+    p.wi = [0,1,2,3].includes(s.wi)?s.wi:p.wi; p.cr = !!s.cr; if(SKIN_KEYS.includes(s.skin)) p.skin=s.skin;
   });
   socket.on('shot', (msg={}) => {
     if(!myRoom) return; const r = rooms.get(myRoom); const shooter = r?.players.get(socket.id); if(!shooter || !shooter.alive) return;
     if (msg.map==='lockdown'||msg.map==='depot'||msg.map==='docks') r.map = msg.map;
-    const wi = [0,1,2].includes(msg.wi)?msg.wi:shooter.wi; const W = WEAPONS[wi];
+    const wi = [0,1,2,3].includes(msg.wi)?msg.wi:shooter.wi; const W = WEAPONS[wi];
     const now = Date.now();
     if (now - shooter.lastShot < W.interval*0.8) return; // rate limit: silent drop, no hitResult
     shooter.lastShot = now;
@@ -264,4 +285,4 @@ setInterval(() => {
   }
 }, 50);
 
-http.listen(PORT, () => console.log(`klunker authoritative server v5 on :${PORT} (CORS ${ORIGIN})`));
+http.listen(PORT, () => console.log(`klunker authoritative server v6 on :${PORT} (CORS ${ORIGIN})`));
