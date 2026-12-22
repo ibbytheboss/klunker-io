@@ -1,4 +1,5 @@
-import * as THREE from 'three';
+// v41: relative import (no bare specifier) so boot never depends on importmap parse order vs modulepreload timing
+import * as THREE from './vendor/three.module.min.js';
 
 // ---------- Klunker engine: pooled FX, instanced map, deterministic controller ----------
 const canvas=document.getElementById('c');
