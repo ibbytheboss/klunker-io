@@ -47,9 +47,12 @@ function syncCareer(){
   if(credit){ CAREER.bestKills=Math.max(CAREER.bestKills, player.kills); saveCareer(); renderCareer(); }
 }
 function careerLevel(){ return 1+Math.floor((CAREER.kills||0)/25); }
+let serverCareer=null;
 function renderCareer(){
   const el=document.getElementById('careerLine'); if(!el) return;
-  el.textContent=`Career · Lv ${careerLevel()} · ${CAREER.matches} matches · ${CAREER.kills} kills · ${CAREER.deaths} deaths · best match ${CAREER.bestKills} kills`;
+  const c=serverCareer?{matches:Math.max(CAREER.matches,serverCareer.matches||0),kills:Math.max(CAREER.kills,serverCareer.kills||0),deaths:Math.max(CAREER.deaths,serverCareer.deaths||0),bestKills:Math.max(CAREER.bestKills,serverCareer.bestKills||0)}:CAREER;
+  const lvl=1+Math.floor((c.kills||0)/25);
+  el.textContent=`Career · Lv ${lvl} · ${c.matches} matches · ${c.kills} kills · ${c.deaths} deaths · best match ${c.bestKills} kills${serverCareer?' · synced ✓':''}`;
 }
 // v8.1 perf: migrate bloated saved resolution (old 1.75 default) down; cap initial DPR at 1.25
 if((SETTINGS.dpr||0)>=1.5){ SETTINGS.dpr=1.25; try{localStorage.setItem('klunker.settings',JSON.stringify(SETTINGS))}catch(e){} }
@@ -1002,7 +1005,7 @@ function connectAuthoritative(code){
   clearInterval(authWakeTimer); let wakeSecs=0; setMp('Connecting to authoritative server… first join after idle can take up to ~50s while the free server wakes.'); authWakeTimer=setInterval(()=>{ if(authSock&&authSock.connected){clearInterval(authWakeTimer);return;} wakeSecs+=5; setMp(`Waking authoritative server… ${wakeSecs}s — free instance spin-down wake can take up to ~50s. Bots are playable meanwhile.`); },5000);
   authSock=io(url,{transports:['websocket','polling'],reconnectionAttempts:12,reconnectionDelay:2000});
   authSock.on('connect',()=>{ clearInterval(authWakeTimer); setLocalBotsSuspended(true); authId=authSock.id; authRoom=code; authSock.emit('join',{code,name:currentName(),map:currentMap,skin:SETTINGS.skin,mode:SETTINGS.mode,class:player.classKey||SETTINGS.class}); setMp(`Authoritative room ${code} — server validates hits. Bots fill locally until they join.`); });
-  authSock.on('snap',(list)=>{ authRoster=list; for(const q of list){ if(q.id===authId) { if(q.hp!==undefined && Math.abs(q.hp-player.hp)>0.5){ player.hp=q.hp; } if(q.class&&q.class!==player.classKey) applyClass(player,q.class,false); if(q.kills!==undefined)player.kills=q.kills; if(q.deaths!==undefined)player.deaths=q.deaths; if(q.team!==undefined)player.team=q.team; if(q.streak!==undefined)player.streak=q.streak; syncCareer(); continue; }
+  authSock.on('snap',(list)=>{ authRoster=list; for(const q of list){ if(q.id===authId) { if(q.hp!==undefined && Math.abs(q.hp-player.hp)>0.5){ player.hp=q.hp; } if(q.class&&q.class!==player.classKey) applyClass(player,q.class,false); if(q.kills!==undefined)player.kills=q.kills; if(q.deaths!==undefined)player.deaths=q.deaths; if(q.team!==undefined)player.team=q.team; if(q.streak!==undefined)player.streak=q.streak; if(q.career){ serverCareer=q.career; CAREER.matches=Math.max(CAREER.matches,q.career.matches||0); CAREER.kills=Math.max(CAREER.kills,q.career.kills||0); CAREER.deaths=Math.max(CAREER.deaths,q.career.deaths||0); CAREER.bestKills=Math.max(CAREER.bestKills,q.career.bestKills||0); saveCareer(); renderCareer(); } syncCareer(); continue; }
     const ent=ensureRemoteEnt(q.id,q.name); ent.targetPos.set(q.x,q.y,q.z); ent.pos.lerp(ent.targetPos,.5);
     ent.yaw=q.yaw; ent.pitch=q.pitch||0; ent.weaponIdx=q.wi||0; ent.crouch=!!q.cr; if(q.class&&q.class!==ent.classKey) applyClass(ent,q.class,false); if(q.team!==undefined&&q.team!==ent.team){ ent.team=q.team; applyTeamTint(ent); } if(q.streak!==undefined) ent.streak=q.streak; if(q.skin&&q.skin!==ent.skin) applySkin(ent,q.skin);
     if(q.hp!==undefined&&ent.hp!==q.hp){ ent.hp=q.hp; if(ent.body)drawHpBar(ent); }
@@ -1199,7 +1202,8 @@ function animate(){
   if(fpsTime>=.25){ fpsShown=Math.round(fpsFrames/fpsTime); fpsFrames=0; fpsTime=0;
     fpsEl.textContent=`${fpsShown} FPS`;
     const pr=renderer.getPixelRatio(); const cap=Math.min(devicePixelRatio,maxDPR);
-    if(fpsShown<50&&pr>0.6){ renderer.setPixelRatio(Math.max(0.6,pr-.25)); }
+    if(fpsShown<35&&pr<=0.61&&SETTINGS.shadows&&sun.castShadow){ sun.castShadow=false; } // last resort: shadows off (restored in Settings)
+    else if(fpsShown<50&&pr>0.6){ renderer.setPixelRatio(Math.max(0.6,pr-.25)); }
     else if(fpsShown>59&&pr<cap){ renderer.setPixelRatio(Math.min(cap,pr+.15)); }
   }
   const now=performance.now();
@@ -1418,11 +1422,11 @@ if(new URLSearchParams(location.search).has('selftest')){
     applyClass(player,'brute',true);
     player.pos.set(0,0,20); player.vel.set(0,0,0); player.hp=50; player.lastHurtAt=performance.now()-5000; player.alive=true;
     for(let i=0;i<60;i++) stepEntity(player,{mx:0,mz:0,jump:false,crouch:false,sprint:false},1/60);
-    out.v8={classes:CLASS_KEYS.length, bruteHp:140, bruteMaxHp:player.maxHp, bruteWeapon:CLASSES.brute.weapon, scoutHp:CLASSES.scout.hp, scoutSpeed:CLASSES.scout.speed, regenHpAfter:Math.round(player.hp), playerClassNow:player.classKey};
+    out.v10={serverCareerType:typeof serverCareer, maps:Object.keys(MAPS).length}; out.v8={classes:CLASS_KEYS.length, bruteHp:140, bruteMaxHp:player.maxHp, bruteWeapon:CLASSES.brute.weapon, scoutHp:CLASSES.scout.hp, scoutSpeed:CLASSES.scout.speed, regenHpAfter:Math.round(player.hp), playerClassNow:player.classKey};
     applyClass(player,prevCls,true); }
   renderBoard(); out.boardRows=boardBody.querySelectorAll('tr').length;
   out.authClientLoaded=typeof io!=='undefined';
-  out.ok = out.groundSpeed>5 && out.bhopMaxSpeed>=5.5 && out.combat.shots>=3 && out.combat.botHp<100 && out.maps.lockdownColliders>20 && out.maps.laneClear && out.maps.docksColliders>40 && out.maps.docksLaneClear && out.maps.restored==='depot' && out.authClientLoaded && out.boardRows>=8 && out.drawCalls>0 && out.drawCalls<500 && out.v6.weapons===4 && out.v6.shotgunPellets===8 && out.v6.skins>=4 && out.maps.foundryColliders>40 && out.maps.foundryLaneClear && out.v7.enemyBot1===true && out.v7.friendlyBot0===false && out.v7.streakAfterKill===3 && out.v7.maps>=4 && out.maps.skylineColliders>40 && out.maps.skylineLaneClear && out.v8.classes===4 && out.v8.bruteMaxHp===140 && out.v8.bruteWeapon===3 && out.v8.regenHpAfter>50;
+  out.ok = out.groundSpeed>5 && out.bhopMaxSpeed>=5.5 && out.combat.shots>=3 && out.combat.botHp<100 && out.maps.lockdownColliders>20 && out.maps.laneClear && out.maps.docksColliders>40 && out.maps.docksLaneClear && out.maps.restored==='depot' && out.authClientLoaded && out.boardRows>=8 && out.drawCalls>0 && out.drawCalls<500 && out.v6.weapons===4 && out.v6.shotgunPellets===8 && out.v6.skins>=4 && out.maps.foundryColliders>40 && out.maps.foundryLaneClear && out.v7.enemyBot1===true && out.v7.friendlyBot0===false && out.v7.streakAfterKill===3 && out.v7.maps>=4 && out.maps.skylineColliders>40 && out.maps.skylineLaneClear && out.v10.maps>=5 && out.v8.classes===4 && out.v8.bruteMaxHp===140 && out.v8.bruteWeapon===3 && out.v8.regenHpAfter>50;
   const pre=document.createElement('pre'); pre.id='selftest'; pre.textContent='SELFTEST '+JSON.stringify(out);
   document.body.appendChild(pre);
   document.title='SELFTEST '+(out.ok?'PASS':'FAIL');
