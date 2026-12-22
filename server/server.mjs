@@ -1,4 +1,4 @@
-// klunker.io authoritative server v16: the SERVER decides hits and simulates bots.
+// klunker.io authoritative server v17: the SERVER decides hits and simulates bots.
 // Client sends only: inputs (move/yaw/pitch/weapon/crouch) and shot rays (origin+dir+weapon+map).
 // Server raycasts the ray against the exported map AABBs and victim spheres (head/body),
 // applies server-owned HP/damage, rate-limits per weapon, clamps speed (anti-teleport),
@@ -37,25 +37,34 @@ const tokensByValue = new Map(); // token -> account key (in-memory only; client
 const CAREER_FILE = process.env.CAREER_FILE ? new URL(process.env.CAREER_FILE, import.meta.url) : new URL('./career.json', import.meta.url);
 try { const saved = JSON.parse(readFileSync(CAREER_FILE, 'utf8')); const careers = (saved && saved.careers) ? saved.careers : saved; for (const [k,v] of Object.entries(careers||{})) if (v && typeof v==='object' && ('matches' in v || 'kills' in v)) careerByName.set(k, {matches:v.matches||0,kills:v.kills||0,deaths:v.deaths||0,bestKills:v.bestKills||0}); if (saved && saved.accounts) for (const [k,v] of Object.entries(saved.accounts)) if (v && v.salt && v.hash) accountsByName.set(k, {salt:v.salt, hash:v.hash}); } catch(e) { /* first boot: no file yet */ }
 let careerSaveTimer=null;
-function scheduleCareerSave(){ if(careerSaveTimer) return; careerSaveTimer=setTimeout(()=>{ careerSaveTimer=null; const payload=JSON.stringify({careers:Object.fromEntries(careerByName), accounts:Object.fromEntries(accountsByName)}); try{ writeFile(CAREER_FILE, payload, ()=>{}); }catch(e){}
-  // v14 durable sync: mirror to MantleDB (claimed namespace, key server-side only via env). Local file remains the fallback.
+function writeStores(){
+  const payload=JSON.stringify({careers:Object.fromEntries(careerByName), accounts:Object.fromEntries(accountsByName)});
+  try{ writeFile(CAREER_FILE, payload, ()=>{}); }catch(e){}
+  // v17: NEVER write to the durable store until its load has succeeded, or a failed load + early save would overwrite newer durable data with stale local state.
   if(MANTLE_NS && MANTLE_KEY && durableLoaded){ fetch(`https://mantledb.sh/v2/${MANTLE_NS}/db`, {method:'POST', headers:{'Content-Type':'application/json','X-Mantle-Key':MANTLE_KEY}, body:payload}).catch(()=>{}); }
- } , 400); }
+}
+function scheduleCareerSave(){ if(careerSaveTimer) return; careerSaveTimer=setTimeout(()=>{ careerSaveTimer=null; writeStores(); }, 400); }
 const MANTLE_NS = process.env.MANTLE_NS || '';
 const MANTLE_KEY = process.env.MANTLE_KEY || '';
 let durableStore = !!(MANTLE_NS && MANTLE_KEY);
 let durableLoaded = !durableStore;
-// v16: load the durable store BEFORE listening, so no login/join/save can race or overwrite it.
-if(durableStore){
+async function loadDurable(){
   try{
     const r=await fetch(`https://mantledb.sh/v2/${MANTLE_NS}/db`, {headers:{'X-Mantle-Key':MANTLE_KEY}, signal:AbortSignal.timeout(8000)});
-    const d=r.ok?await r.json():null;
-    if(d && typeof d==='object'){
-      for(const [k,v] of Object.entries(d.careers||{})) if(v && typeof v==='object'){ const cur=careerByName.get(k); if(!cur) careerByName.set(k,{matches:v.matches||0,kills:v.kills||0,deaths:v.deaths||0,bestKills:v.bestKills||0}); else { cur.matches=Math.max(cur.matches,v.matches||0); cur.kills=Math.max(cur.kills,v.kills||0); cur.deaths=Math.max(cur.deaths,v.deaths||0); cur.bestKills=Math.max(cur.bestKills,v.bestKills||0); } }
-      for(const [k,v] of Object.entries(d.accounts||{})) if(v && v.salt && v.hash && !accountsByName.has(k)) accountsByName.set(k,{salt:v.salt,hash:v.hash});
-    }
-  }catch(e){}
-  durableLoaded=true;
+    if(!r.ok) return false;
+    const d=await r.json();
+    if(!d || typeof d!=='object') return false;
+    for(const [k,v] of Object.entries(d.careers||{})) if(v && typeof v==='object'){ const cur=careerByName.get(k); if(!cur) careerByName.set(k,{matches:v.matches||0,kills:v.kills||0,deaths:v.deaths||0,bestKills:v.bestKills||0}); else { cur.matches=Math.max(cur.matches,v.matches||0); cur.kills=Math.max(cur.kills,v.kills||0); cur.deaths=Math.max(cur.deaths,v.deaths||0); cur.bestKills=Math.max(cur.bestKills,v.bestKills||0); } }
+    for(const [k,v] of Object.entries(d.accounts||{})) if(v && v.salt && v.hash && !accountsByName.has(k)) accountsByName.set(k,{salt:v.salt,hash:v.hash});
+    durableLoaded=true; return true;
+  }catch(e){ return false; }
+}
+// v16/v17: load the durable store BEFORE listening; if it fails, durableLoaded stays false (Mantle writes blocked) and we retry in the background, merging before any durable write.
+if(durableStore){
+  // v17: retry the boot load a few times before listening, so a transient fetch failure does not leave durable accounts missing at first login.
+  let ok=false;
+  for(let attempt=0; attempt<3 && !ok; attempt++){ ok=await loadDurable(); if(!ok && attempt<2) await new Promise(r=>setTimeout(r,800)); }
+  if(!ok){ setTimeout(async()=>{ if(await loadDurable()) writeStores(); }, 5000); }
 }
 function hashPw(pw, salt){ return scryptSync(String(pw), salt, 64).toString('hex'); }
 function newToken(key){ const t=randomBytes(24).toString('hex'); tokensByValue.set(t, key); return t; }
@@ -91,8 +100,8 @@ const http = createServer((req, res) => {
     }); return;
   }
   if (req.url.startsWith('/career')) { const u=new URL(req.url,'http://x'); const n=u.searchParams.get('name')||''; res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({name:careerKey(n), ...careerPub(n), account:accountsByName.has(careerKey(n))})); }
-  if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, service:'klunker-authoritative-v16', durable:durableStore, rooms:rooms.size, players:[...rooms.values()].reduce((a,r)=>a+r.players.size,0)})); }
-  res.writeHead(200, {'content-type':'text/plain'}); res.end('klunker.io authoritative server v16 — connect via Socket.IO client (server-simulated bots fill every room)');
+  if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, service:'klunker-authoritative-v17', durable:durableStore, durableLoaded, rooms:rooms.size, players:[...rooms.values()].reduce((a,r)=>a+r.players.size,0)})); }
+  res.writeHead(200, {'content-type':'text/plain'}); res.end('klunker.io authoritative server v17 — connect via Socket.IO client (server-simulated bots fill every room)');
 });
 const io = new Server(http, { cors: { origin: ORIGIN, methods: ['GET','POST'] }, transports: ['websocket','polling'] });
 const rooms = new Map();
@@ -381,4 +390,4 @@ setInterval(() => {
   }
 }, 50);
 
-http.listen(PORT, () => console.log(`klunker authoritative server v16 on :${PORT} (CORS ${ORIGIN})`));
+http.listen(PORT, () => console.log(`klunker authoritative server v17 on :${PORT} (CORS ${ORIGIN})`));
