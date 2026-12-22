@@ -146,12 +146,12 @@ function addBox(cx,by,cz,sx,sy,sz,mat='concrete',ry=0,collide=true){
   return {p,s};
 }
 function buildMap(id){
-  currentMap = (id==='lockdown'||id==='docks'||id==='foundry'||id==='skyline') ? id : 'depot';
+  currentMap = (id==='lockdown'||id==='docks'||id==='foundry'||id==='skyline'||id==='crossroads') ? id : 'depot';
   clearMap();
   buildLayout(currentMap);
 }
 function buildLayout(which){
-  if(which==='depot'){ buildDepot(); } else if(which==='docks'){ buildDocks(); } else if(which==='foundry'){ buildFoundry(); } else if(which==='skyline'){ buildSkyline(); } else { buildLockdown(); }
+  if(which==='depot'){ buildDepot(); } else if(which==='docks'){ buildDocks(); } else if(which==='foundry'){ buildFoundry(); } else if(which==='skyline'){ buildSkyline(); } else if(which==='crossroads'){ buildCrossroads(); } else { buildLockdown(); }
   emitMapMeshes();
 }
 function buildDepot(){
@@ -281,6 +281,28 @@ function buildSkyline(){
   for(let ci=0;ci<crates.length;ci++){ const [x,,z]=crates[ci]; addBox(x,0,z,2.4,2.4,2.4,'crate'); if(ci%5<3) addBox(x,2.4,z,2.4,2.4,2.4,'crate'); }
   for(let z=-36;z<=36;z+=6) addBox(0,0.02,z,1.4,0.04,3,'yellow',0,false);
   for(let x=-36;x<=36;x+=9){ addBox(x,0.02,-4,4,.04,.6,'white',0,false); addBox(x,0.02,4,4,.04,.6,'white',0,false); }
+}
+
+function buildCrossroads(){
+  addBox(0,-1,0,84,1,84,'floor');
+  const H=7,T=1.2,W=40;
+  addBox(0,0,-W,84,H,T,'concrete'); addBox(0,0,W,84,H,T,'concrete');
+  addBox(-W,0,0,T,H,84,'concrete'); addBox(W,0,0,T,H,84,'concrete');
+  addBox(-22,0,-22,18,5,14,'concrete'); addBox(-22,5,-22,19.4,.6,15.4,'accent2');
+  addBox(22,0,22,18,5,14,'concrete'); addBox(22,5,22,19.4,.6,15.4,'accent');
+  addBox(22,0,-22,14,4,12,'metal'); addBox(-22,0,22,14,4,12,'metal');
+  for(let i=0;i<5;i++) addBox(-28+i*1.9,0,-16,1.9,(i+1)*1.0,4,'metal');
+  for(let i=0;i<5;i++) addBox(28-i*1.9,0,16,1.9,(i+1)*1.0,4,'metal');
+  for(const [x,z] of [[-34,-34],[34,-34],[-34,34],[34,34]]){ addBox(x,0,z,3.5,10,3.5,'dark'); addBox(x,10,z,4.8,.6,4.8,'yellow'); }
+  addBox(0,0,-12,1.4,1.4,10,'concrete'); addBox(0,0,12,1.4,1.4,10,'concrete');
+  addBox(-12,0,0,10,1.4,1.4,'concrete'); addBox(12,0,0,10,1.4,1.4,'concrete');
+  addBox(-14,0,-14,10,2.6,3,'accent'); addBox(14,0,14,10,2.6,3,'accent2');
+  addBox(-14,2.6,-14,10,2.6,3,'metal'); addBox(14,2.6,14,10,2.6,3,'metal');
+  addBox(14,0,-16,3,2.6,12,'metal'); addBox(-14,0,16,3,2.6,12,'accent');
+  const crates=[[-9,0,-22],[9,0,22],[-22,0,-6],[22,0,6],[-26,0,12],[26,0,-12],[-7,0,24],[7,0,-24],[-34,0,0],[34,0,0],[-18,0,20],[18,0,-20]];
+  for(let ci=0;ci<crates.length;ci++){ const [x,,z]=crates[ci]; addBox(x,0,z,2.4,2.4,2.4,'crate'); if(ci%5<3) addBox(x,2.4,z,2.4,2.4,2.4,'crate'); }
+  for(let z=-36;z<=36;z+=6) addBox(0,0.02,z,1.2,0.04,3,'yellow',0,false);
+  for(let x=-36;x<=36;x+=6) addBox(x,0.02,0,3,0.04,1.2,'yellow',0,false);
 }
 
 function emitMapMeshes(){
@@ -573,6 +595,8 @@ const MAPS={
  foundry:{spawns:[[-32,0,-32],[32,0,-32],[-32,0,32],[32,0,32],[0,0,-34],[0,0,34],[-34,0,0],[34,0,0],[-20,0,14],[20,0,-14]],
         waypoints:[[-30,-30],[30,-30],[-30,30],[30,30],[0,-20],[0,20],[-24,0],[24,0],[0,0],[-14,-12],[14,12],[-28,10],[28,-10],[-6,-14],[6,14]]},
  skyline:{spawns:[[-32,0,-32],[32,0,-32],[-32,0,32],[32,0,32],[0,0,-34],[0,0,34],[-34,0,0],[34,0,0],[-20,0,14],[20,0,-14]],
+        waypoints:[[-30,-30],[30,-30],[-30,30],[30,30],[0,-20],[0,20],[-24,0],[24,0],[0,0],[-14,-14],[14,14],[-28,8],[28,-8],[-8,-18],[8,18]]},
+ crossroads:{spawns:[[-32,0,-32],[32,0,-32],[-32,0,32],[32,0,32],[0,0,-34],[0,0,34],[-34,0,0],[34,0,0],[-20,0,14],[20,0,-14]],
         waypoints:[[-30,-30],[30,-30],[-30,30],[30,30],[0,-20],[0,20],[-24,0],[24,0],[0,0],[-14,-14],[14,14],[-28,8],[28,-8],[-8,-18],[8,18]]},
 };
 const SPAWNS=MAPS.depot.spawns;
@@ -1425,6 +1449,9 @@ if(new URLSearchParams(location.search).has('selftest')){
   buildMap('skyline');
   out.maps.skylineColliders=colliders.length;
   out.maps.skylineLaneClear=colliders.every(b=> !(b.min.x<3.4&&b.max.x>-3.4&&b.min.z>-24&&b.max.z<24&&b.max.y>2.5));
+  buildMap('crossroads');
+  out.maps.crossroadsColliders=colliders.length;
+  out.maps.crossroadsLaneClear=colliders.every(b=> !(((b.min.x<3.4&&b.max.x>-3.4&&b.min.z>-24&&b.max.z<24)||(b.min.z<3.4&&b.max.z>-3.4&&b.min.x>-24&&b.max.x<24))&&b.max.y>2.5));
   buildMap('depot');
   out.maps.depotColliders=colliders.length; out.maps.restored=currentMap;
   renderer.info.reset(); renderer.render(scene,camera);
@@ -1441,11 +1468,11 @@ if(new URLSearchParams(location.search).has('selftest')){
     applyClass(player,'brute',true);
     player.pos.set(0,0,20); player.vel.set(0,0,0); player.hp=50; player.lastHurtAt=performance.now()-5000; player.alive=true;
     for(let i=0;i<60;i++) stepEntity(player,{mx:0,mz:0,jump:false,crouch:false,sprint:false},1/60);
-    out.v10={serverCareerType:typeof serverCareer, maps:Object.keys(MAPS).length}; out.v11={careerPersist:'server/career.json'}; out.v12={weapons:WEAPONS.length, classes:CLASS_KEYS.length, gunnerWeapon:CLASSES.gunner.weapon, gunnerHp:CLASSES.gunner.hp}; out.v13={accountUI:!!document.getElementById('acctPass'), hasTokenFn:typeof acctToken==='function'}; out.v8={classes:CLASS_KEYS.length, bruteHp:140, bruteMaxHp:player.maxHp, bruteWeapon:CLASSES.brute.weapon, scoutHp:CLASSES.scout.hp, scoutSpeed:CLASSES.scout.speed, regenHpAfter:Math.round(player.hp), playerClassNow:player.classKey};
+    out.v10={serverCareerType:typeof serverCareer, maps:Object.keys(MAPS).length}; out.v11={careerPersist:'server/career.json'}; out.v12={weapons:WEAPONS.length, classes:CLASS_KEYS.length, gunnerWeapon:CLASSES.gunner.weapon, gunnerHp:CLASSES.gunner.hp}; out.v13={accountUI:!!document.getElementById('acctPass'), hasTokenFn:typeof acctToken==='function'}; out.v15={maps:Object.keys(MAPS).length, crossroads:out.maps.crossroadsColliders||0}; out.v8={classes:CLASS_KEYS.length, bruteHp:140, bruteMaxHp:player.maxHp, bruteWeapon:CLASSES.brute.weapon, scoutHp:CLASSES.scout.hp, scoutSpeed:CLASSES.scout.speed, regenHpAfter:Math.round(player.hp), playerClassNow:player.classKey};
     applyClass(player,prevCls,true); }
   renderBoard(); out.boardRows=boardBody.querySelectorAll('tr').length;
   out.authClientLoaded=typeof io!=='undefined';
-  out.ok = out.groundSpeed>5 && out.bhopMaxSpeed>=5.5 && out.combat.shots>=3 && out.combat.botHp<100 && out.maps.lockdownColliders>20 && out.maps.laneClear && out.maps.docksColliders>40 && out.maps.docksLaneClear && out.maps.restored==='depot' && out.authClientLoaded && out.boardRows>=8 && out.drawCalls>0 && out.drawCalls<500 && out.v6.weapons>=5 && out.v6.shotgunPellets===8 && out.v6.skins>=4 && out.maps.foundryColliders>40 && out.maps.foundryLaneClear && out.v7.enemyBot1===true && out.v7.friendlyBot0===false && out.v7.streakAfterKill===3 && out.v7.maps>=4 && out.maps.skylineColliders>40 && out.maps.skylineLaneClear && out.v10.maps>=5 && out.v8.classes>=5 && out.v12.gunnerWeapon===4 && out.v12.gunnerHp===115 && out.v8.bruteMaxHp===140 && out.v8.bruteWeapon===3 && out.v8.regenHpAfter>50 && out.v13.accountUI===true && out.v13.hasTokenFn===true;
+  out.ok = out.groundSpeed>5 && out.bhopMaxSpeed>=5.5 && out.combat.shots>=3 && out.combat.botHp<100 && out.maps.lockdownColliders>20 && out.maps.laneClear && out.maps.docksColliders>40 && out.maps.docksLaneClear && out.maps.restored==='depot' && out.authClientLoaded && out.boardRows>=8 && out.drawCalls>0 && out.drawCalls<500 && out.v6.weapons>=5 && out.v6.shotgunPellets===8 && out.v6.skins>=4 && out.maps.foundryColliders>40 && out.maps.foundryLaneClear && out.v7.enemyBot1===true && out.v7.friendlyBot0===false && out.v7.streakAfterKill===3 && out.v7.maps>=4 && out.maps.skylineColliders>40 && out.maps.skylineLaneClear && out.maps.crossroadsColliders>40 && out.maps.crossroadsLaneClear===true && out.v15.maps>=6 && out.v10.maps>=6 && out.v8.classes>=5 && out.v12.gunnerWeapon===4 && out.v12.gunnerHp===115 && out.v8.bruteMaxHp===140 && out.v8.bruteWeapon===3 && out.v8.regenHpAfter>50 && out.v13.accountUI===true && out.v13.hasTokenFn===true;
   const pre=document.createElement('pre'); pre.id='selftest'; pre.textContent='SELFTEST '+JSON.stringify(out);
   document.body.appendChild(pre);
   document.title='SELFTEST '+(out.ok?'PASS':'FAIL');
