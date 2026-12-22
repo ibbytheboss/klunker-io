@@ -50,6 +50,8 @@ kbd{background:#1e2a4d;border:1px solid #41538a;border-bottom-width:3px;border-r
 </style><script>/* v19: wake the free Render server as soon as the lobby page loads, in parallel with the game download, instead of only on Play. */
 (function(){try{fetch('https://klunker-server.onrender.com/health',{mode:'cors',cache:'no-store',keepalive:true}).catch(function(){});}catch(e){}})();
 </script>
+<!-- v41: importmap MUST precede modulepreload/module loads: a warm-cache preload resolved bare "three" before the end-of-body importmap was parsed, intermittently leaving a dead lobby (300x150 canvas, no __klunker) -->
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="modulepreload" href="./vendor/three.module.min.js">
 <link rel="modulepreload" href="./app.js">
 <!-- v25: preload engine+game in head so both fetch in parallel with lobby HTML/CSS instead of serially after body parse -->
@@ -141,6 +143,5 @@ kbd{background:#1e2a4d;border:1px solid #41538a;border-bottom-width:3px;border-r
 <div style="margin-top:14px;font-size:12px;color:#7e93d8">Desktop + mouse recommended. Share the room code with a friend — first player hosts, everyone else sees live positions &amp; shots.</div>
 </div></div>
 <!-- v18: peer/socket.io lazy-load on host/join so first play is not blocked by 143KB of room libraries -->
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <script type="module" src="./app.js"></script>
 </body></html>
