@@ -111,3 +111,6 @@ Stack: Three.js 0.160 minified (670,681 bytes, vendor/three.module.min.js) + Pee
 
 ## v19 (Dec 21, early server warm-up)
 - Inline head script pings the authoritative server `/health` the moment the page loads, so the Render free-tier wake starts in parallel with the game download and lobby time instead of only after pressing Play/Host. It overlaps the wake; it does not eliminate the free-tier spin-down itself.
+
+## v20 (Dec 21, restart-surviving sessions)
+- Login tokens are now deterministic HMACs derived from the account's stored salt+hash instead of an in-memory map. A token issued before a server restart/redeploy still validates afterward, so signed-in players no longer have to re-login after a restart. Tokens issued before v20 were in-memory only and stop working once, requiring one fresh sign-in.
