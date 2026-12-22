@@ -3,8 +3,37 @@ import * as THREE from 'three';
 // ---------- Klunker engine: pooled FX, instanced map, deterministic controller ----------
 const canvas=document.getElementById('c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
-const SETTINGS=(()=>{ try{ return Object.assign({sens:0.0022,fov:90,dpr:1.75,shadows:true,invertY:false,map:'depot',server:''}, JSON.parse(localStorage.getItem('klunker.settings')||'{}')); }catch(e){ return {sens:0.0022,fov:90,dpr:1.75,shadows:true,invertY:false,map:'depot',server:''}; } })();
+const SETTINGS=(()=>{ try{ return Object.assign({sens:0.0022,fov:90,dpr:1.75,shadows:true,invertY:false,map:'depot',server:'',skin:'neon',name:''}, JSON.parse(localStorage.getItem('klunker.settings')||'{}')); }catch(e){ return {sens:0.0022,fov:90,dpr:1.75,shadows:true,invertY:false,map:'depot',server:'',skin:'neon',name:''}; } })();
 function saveSettings(){ try{ localStorage.setItem('klunker.settings', JSON.stringify(SETTINGS)); }catch(e){} }
+const SKINS={
+  neon:{label:'Neon Ops', suit:0x3b82f6, accent:0x7CFF6B},
+  ember:{label:'Ember', suit:0xd94f30, accent:0xffb03a},
+  violet:{label:'Violet', suit:0x8e44ad, accent:0xff6bd5},
+  ghost:{label:'Ghost', suit:0xdfe6ee, accent:0x37e08b},
+};
+function skinOf(k){ return SKINS[k]||SKINS.neon; }
+function remoteColors(name){
+  const pal=[[0xe74c3c,0xff7847],[0x9b59b6,0xf2c94c],[0x2fb7a5,0xffffff],[0xf39c12,0x2b3444],[0x95a5a6,0xe74c3c],[0xe84393,0x2d3436],[0x2d3436,0x7CFF6B],[0x3b82f6,0x7CFF6B]];
+  let h=0; const n=String(name||'G'); for(let i=0;i<n.length;i++) h=(h*31+n.charCodeAt(i))>>>0;
+  return pal[h%pal.length];
+}
+const CAREER=(()=>{ try{ return Object.assign({matches:0,kills:0,deaths:0,bestKills:0}, JSON.parse(localStorage.getItem('klunker.career')||'{}')); }catch(e){ return {matches:0,kills:0,deaths:0,bestKills:0}; } })();
+function saveCareer(){ try{ localStorage.setItem('klunker.career', JSON.stringify(CAREER)); }catch(e){} }
+let careerLastK=0, careerLastD=0, careerMatchCounted=false;
+function syncCareer(){
+  const credit = started===true;
+  if(player.kills>careerLastK){ if(credit) CAREER.kills+=player.kills-careerLastK; }
+  if(player.deaths>careerLastD){ if(credit) CAREER.deaths+=player.deaths-careerLastD; }
+  if(player.kills<careerLastK) careerLastK=player.kills;
+  if(player.deaths<careerLastD) careerLastD=player.deaths;
+  careerLastK=Math.max(careerLastK,player.kills); careerLastD=Math.max(careerLastD,player.deaths);
+  if(credit){ CAREER.bestKills=Math.max(CAREER.bestKills, player.kills); saveCareer(); renderCareer(); }
+}
+function careerLevel(){ return 1+Math.floor((CAREER.kills||0)/25); }
+function renderCareer(){
+  const el=document.getElementById('careerLine'); if(!el) return;
+  el.textContent=`Career · Lv ${careerLevel()} · ${CAREER.matches} matches · ${CAREER.kills} kills · ${CAREER.deaths} deaths · best match ${CAREER.bestKills} kills`;
+}
 let maxDPR=SETTINGS.dpr||1.75;
 renderer.setPixelRatio(Math.min(devicePixelRatio,maxDPR));
 renderer.setSize(innerWidth,innerHeight);
@@ -256,15 +285,16 @@ const WEAPONS=[
  {name:'RIFLE · AUTO', dmg:24, interval:0.095, mag:30, reload:1.5, spread:0.006, kick:0.9, range:200, auto:true, pellets:1, falloff:0.55},
  {name:'SMG · RAPID',  dmg:13, interval:0.055, mag:45, reload:1.2, spread:0.016, kick:0.5, range:140, auto:true, pellets:1, falloff:0.4},
  {name:'SNIPER · BOLT',dmg:95, interval:1.05,  mag:5,  reload:2.2, spread:0.0005,kick:3.2, range:300, auto:false,pellets:1, falloff:1},
+ {name:'SHOTGUN · PUMP',dmg:9, interval:0.85, mag:6,  reload:2.0, spread:0.045, kick:2.6, range:70,  auto:false,pellets:8, falloff:0.25},
 ];
 function buildGunModel(idx){
   const g=new THREE.Group();
-  const bodyM=new THREE.MeshStandardMaterial({color:idx===2?0x3d4a5e:idx===1?0x4d6172:0x55687e,roughness:.38,metalness:.68});
-  const accM=new THREE.MeshStandardMaterial({color:idx===0?0xff7847:idx===1?0x2fb7a5:0xf2c94c,roughness:.42,metalness:.35,emissive:idx===0?0x381204:idx===1?0x023a34:0x3a2c02});
+  const bodyM=new THREE.MeshStandardMaterial({color:idx===3?0x6b4a2f:idx===2?0x3d4a5e:idx===1?0x4d6172:0x55687e,roughness:.38,metalness:.68});
+  const accM=new THREE.MeshStandardMaterial({color:idx===3?0xff9f43:idx===0?0xff7847:idx===1?0x2fb7a5:0xf2c94c,roughness:.42,metalness:.35,emissive:idx===3?0x3a2002:idx===0?0x381204:idx===1?0x023a34:0x3a2c02});
   const darkM=new THREE.MeshStandardMaterial({color:0x14181f,roughness:.5,metalness:.55});
   const gripM=new THREE.MeshStandardMaterial({color:0x1e242e,roughness:.85,metalness:.1});
   const add=(geo,mat,x,y,z,rx=0,ry=0,rz=0)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.castShadow=true;g.add(m);return m;};
-  const L=idx===2?1.08:idx===1?0.62:0.86;
+  const L=idx===3?0.95:idx===2?1.08:idx===1?0.62:0.86;
   add(new THREE.BoxGeometry(.075,.13,.30),darkM,0,.01,.10);
   add(new THREE.BoxGeometry(.085,.115,L*.62),bodyM,0,0,-L*.18);
   add(new THREE.BoxGeometry(.095,.05,L*.5),accM,0,.075,-L*.18);
@@ -295,6 +325,7 @@ function buildGunModel(idx){
     add(new THREE.BoxGeometry(.10,.02,.30),darkM,-.06,-.055,-.75,0,0,-.5);
   }
   if(idx===0){ add(new THREE.CylinderGeometry(.04,.04,.05,12),accM,0,.02,-L*.62-hgLen/2-bLen-.13,Math.PI/2); }
+  if(idx===3){ add(new THREE.CylinderGeometry(.032,.032,hgLen*.8,10),darkM,0,-.055,-L*.62,Math.PI/2); add(new THREE.BoxGeometry(.09,.07,.16),gripM,0,-.06,-L*.72); add(new THREE.CylinderGeometry(.03,.03,bLen*.7,10),darkM,0,.045,-L*.62-hgLen/2-bLen/2,Math.PI/2); }
   const tip=new THREE.Object3D(); tip.position.set(0,.02,-L*.62-hgLen/2-bLen-(idx===1?.18:.12)); g.add(tip); g.userData.tip=tip;
   const eject=new THREE.Object3D(); eject.position.set(.07,.045,-.24); g.add(eject); g.userData.eject=eject;
   return g;
@@ -402,7 +433,7 @@ function beep(freq=880,dur=.06,vol=.12,slide=0){
   o.connect(g).connect(ac.destination); o.start(t); o.stop(t+dur+.02);
 }
 const sfx={
-  shoot(i){ if(i===2){noiseBurst(.22,900,.3); beep(140,.18,.18,-80);} else if(i===1){noiseBurst(.06,2600,.14);} else noiseBurst(.09,1800,.22); },
+  shoot(i){ if(i===3){noiseBurst(.28,650,.42); beep(110,.2,.2,-60);} else if(i===2){noiseBurst(.22,900,.3); beep(140,.18,.18,-80);} else if(i===1){noiseBurst(.06,2600,.14);} else noiseBurst(.09,1800,.22); },
   hit(){ beep(1250,.05,.1); }, kill(){ beep(880,.09,.14); setTimeout(()=>beep(1320,.12,.14),70); },
   hurt(){ noiseBurst(.08,500,.16); }, reload(){ beep(300,.05,.1); setTimeout(()=>beep(520,.05,.1),220); },
   jump(){}, land(){ noiseBurst(.05,400,.07); },
@@ -437,7 +468,7 @@ function makeBodyMesh(colorHex,accentHex){
   const hpTex=new THREE.CanvasTexture(hpCanvas);
   const hpBar=new THREE.Sprite(new THREE.SpriteMaterial({map:hpTex,transparent:true,depthTest:false}));
   hpBar.scale.set(1.15,.18,1); hpBar.position.y=2.15; g.add(hpBar);
-  return {group:g,legL,legR,armL,gun,tip,hpCanvas,hpTex,hpBar};
+  return {group:g,legL,legR,armL,gun,tip,hpCanvas,hpTex,hpBar,suit,acc};
 }
 function drawHpBar(ent){
   const g=ent.body.hpCanvas.getContext('2d'); g.clearRect(0,0,128,20);
@@ -451,10 +482,11 @@ function makeEntity(name,colorHex,accentHex,kind){
     pos:new THREE.Vector3(0,0,0), vel:new THREE.Vector3(), yaw:rnd(0,6.28), pitch:0,
     hp:100, alive:true, respawnAt:0, weaponIdx:0, ammo:WEAPONS[0].mag, reloading:0, cooldown:0,
     grounded:false, crouch:false, sliding:false, coyote:0, jumpBuffer:0, walkPhase:0,
-    kills:0, deaths:0, fireTime:0, lastHurtBy:0, color:colorHex,
+    kills:0, deaths:0, fireTime:0, lastHurtBy:0, color:colorHex, skin:null,
     ai:{target:new THREE.Vector3(), think:rnd(0,.3), strafeDir:1, burst:0, burstCd:rnd(1,2), hasTarget:false, reactUntil:0},
   };
-  if(kind!=='player'){ ent.body=makeBodyMesh(colorHex,accentHex); scene.add(ent.body.group); drawHpBar(ent); }
+  ent.body=makeBodyMesh(colorHex,accentHex); scene.add(ent.body.group); drawHpBar(ent);
+  if(kind==='player'){ ent.body.group.visible=false; ent.body.hpBar.visible=false; }
   entities.push(ent); return ent;
 }
 const MAPS={
@@ -571,6 +603,7 @@ function damage(victim,amount,attacker,headshot){
     if(victim.body) victim.body.group.visible=false;
     burst(victim.pos.clone().setY(victim.pos.y+1),victim.color,36,5,.8,8);
     if(attacker){ attacker.kills++; }
+    if(victim===player||attacker===player) syncCareer();
     const an=attacker?attacker.name:'World', wn=attacker?WEAPONS[attacker.weaponIdx].name.split(' ')[0]:'';
     feed(`<span style="color:${attacker===player?'#7CFF6B':'#ffd34d'}">${an}</span> ▸ ${wn} ▸ ${victim.name}${headshot?' <span style="color:#ff7847">HEADSHOT</span>':''}`);
     if(attacker===player){ sfx.kill(); showHitmarker('#ff4757',true); }
@@ -603,10 +636,14 @@ function losClear(a,b){
   const d=b.clone().sub(a); const dist=d.length(); if(dist<.01) return true; d.normalize();
   const h=nearestBoxHit(a,d,dist); return !h.box || h.t>=dist-0.05;
 }
-const player=makeEntity('YOU',0x3b82f6,0x7CFF6B,'player');
+const player=makeEntity('YOU',skinOf(SETTINGS.skin).suit,skinOf(SETTINGS.skin).accent,'player'); player.skin=SETTINGS.skin;
 spawnPoint(player);
 const BOT_DEFS=[['Viper',0xe74c3c,0xff7847],['NoScope99',0x9b59b6,0xf2c94c],['randy',0x2fb7a5,0xffffff],['Clutch',0xf39c12,0x2b3444],['bot.exe',0x95a5a6,0xe74c3c],['SnipeQueen',0xe84393,0x2d3436],['Gho5t',0x2d3436,0x7CFF6B]];
-const bots=BOT_DEFS.map(([n,c,a])=>{ const b=makeEntity(n,c,a,'bot'); b.weaponIdx=Math.random()<.5?0:(Math.random()<.7?1:2); b.ammo=WEAPONS[b.weaponIdx].mag; spawnPoint(b); return b; });
+function applySkin(ent,key){
+  const sk=skinOf(key); ent.skin=SKINS[key]?key:'neon'; ent.color=sk.suit;
+  if(ent.body){ ent.body.suit.color.setHex(sk.suit); ent.body.acc.color.setHex(sk.accent); }
+}
+const bots=BOT_DEFS.map(([n,c,a])=>{ const b=makeEntity(n,c,a,'bot'); const r=Math.random(); b.weaponIdx=r<.4?0:(r<.65?1:(r<.85?2:3)); b.ammo=WEAPONS[b.weaponIdx].mag; spawnPoint(b); return b; });
 
 // ---------- Bots AI (same controller) ----------
 function waypointsNow(){ return MAPS[currentMap].waypoints; }
@@ -639,7 +676,7 @@ function botThink(bot,dt){
     const aimPitch=Math.atan2(chest.y-eye.y,Math.hypot(chest.x-eye.x,chest.z-eye.z));
     bot.yaw=aimYaw; bot.pitch=THREE.MathUtils.clamp(aimPitch,-1,1);
     // keep preferred range by weapon
-    const pref=bot.weaponIdx===2?24:bot.weaponIdx===1?9:15;
+    const pref=bot.weaponIdx===3?7:bot.weaponIdx===2?24:bot.weaponIdx===1?9:15;
     const sin=Math.sin(bot.yaw),cos=Math.cos(bot.yaw);
     inp.mz = dist>pref+2?1:(dist<pref-3?-0.6:0);
     inp.mx = ai.strafeDir*(dist<20?1:0.3);
@@ -689,7 +726,7 @@ function botFire(bot,target){
   // lead moving targets slightly + error cone shrinks with burst time
   aim.addScaledVector(target.vel,.12);
   const dist=eye.distanceTo(aim);
-  const errBase = bot.weaponIdx===2?0.012:bot.weaponIdx===1?0.05:0.032;
+  const errBase = bot.weaponIdx===3?0.055:bot.weaponIdx===2?0.012:bot.weaponIdx===1?0.05:0.032;
   const err = errBase*(1+dist/60)*(target.sliding?1.5:1);
   const dir=aim.sub(eye).normalize();
   const right=new THREE.Vector3(Math.cos(bot.yaw),0,-Math.sin(bot.yaw));
@@ -697,6 +734,14 @@ function botFire(bot,target){
   dir.addScaledVector(right,rnd(-err,err)).addScaledVector(up2,rnd(-err,err)*.7).normalize();
   const hit=raycastShot(eye,dir,bot,w.range);
   spawnTracer(tipW,hit.point,0xff9a7a);
+  if(w.pellets>1){
+    for(let pi=0;pi<w.pellets-1;pi++){
+      const pd=dir.clone(); pd.x+=rnd(-.05,.05); pd.y+=rnd(-.05,.05); pd.z+=rnd(-.05,.05); pd.normalize();
+      const ph=raycastShot(eye,pd,bot,w.range);
+      spawnTracer(tipW,ph.point,0xff9a7a);
+      if(ph.ent){ const fall2=1-((1-w.falloff)*Math.min(1,ph.t/90)); if(Math.random()<.82) damage(ph.ent,w.dmg*(ph.head?2.1:1)*fall2,bot,ph.head); }
+    }
+  }
   { const ej=new THREE.Vector3(); const ejObj=bot.body&&bot.body.gun?bot.body.gun.userData.eject:null; const rv=new THREE.Vector3(Math.cos(bot.yaw),0,-Math.sin(bot.yaw)); if(ejObj){ ejObj.getWorldPosition(ej); spawnShell(ej,rv); } }
   burst(tipW,0xffb45e,3,1.2,.12,0);
   if(hit.envHit) burst(hit.point,0xd8c9a8,5,2,.35,6);
@@ -722,6 +767,20 @@ function playerFire(){
   const upv=new THREE.Vector3().crossVectors(right,dir).normalize();
   dir.addScaledVector(right,rnd(-spread,spread)).addScaledVector(upv,rnd(-spread,spread)).normalize();
   const hit=raycastShot(origin,dir,player,w.range);
+  if(w.pellets>1){
+    for(let pi=0;pi<w.pellets-1;pi++){
+      const pd=dir.clone(); pd.x+=rnd(-w.spread,w.spread); pd.y+=rnd(-w.spread,w.spread); pd.z+=rnd(-w.spread,w.spread); pd.normalize();
+      const ph=raycastShot(origin,pd,player,w.range);
+      const ptip=new THREE.Vector3(); gunModels[player.weaponIdx].userData.tip.getWorldPosition(ptip);
+      spawnTracer(ptip,ph.point,0xffb45e);
+      if(ph.ent&&!(authSock&&authSock.connected&&ph.ent.kind==='remote')){
+        const fallp=1-((1-w.falloff)*Math.min(1,ph.t/90));
+        const wasA=ph.ent.alive, hpB=ph.ent.hp;
+        damage(ph.ent,w.dmg*(ph.head?2.1:1)*fallp,player,ph.head);
+        if(wasA&&ph.ent.hp<hpB){ if(!ph.ent.alive) showHitmarker('#ff4757',true); }
+      }
+    }
+  }
   // muzzle world pos
   const tip=new THREE.Vector3(); gunModels[player.weaponIdx].userData.tip.getWorldPosition(tip);
   { const ej=new THREE.Vector3(); const ejObj=gunModels[player.weaponIdx].userData.eject; if(ejObj){ ejObj.getWorldPosition(ej); spawnShell(ej,right); } }
@@ -758,7 +817,7 @@ function renderBoard(){
   boardBody.innerHTML='<table>'+rows.map(r=>`<tr style="${r.you?'color:#7CFF6B':''}"><td>${r.bot?'🤖 ':''}${r.name}${r.you?' (YOU)':''}</td><td class="r">${r.k} / ${r.d}</td><td class="r">${r.alive?r.hp+' HP':'DEAD'}</td></tr>`).join('')+'</table><div style="text-align:center;color:#7e93d8;font-size:11px;margin-top:6px">'+(authSock&&authSock.connected?'Authoritative room '+authRoom:'Local bots — start/join a room for server players')+'</div>';
 }
 addEventListener('keydown',e=>{ keys[e.code]=true; if(e.code==='Tab'){ e.preventDefault(); renderBoard(); boardEl.classList.add('show'); }
-  if(e.code==='Digit1') equip(0); if(e.code==='Digit2') equip(1); if(e.code==='Digit3') equip(2);
+  if(e.code==='Digit1') equip(0); if(e.code==='Digit2') equip(1); if(e.code==='Digit3') equip(2); if(e.code==='Digit4') equip(3);
   if(e.code==='KeyR') startReload(player);
   if(['Space','ControlLeft'].includes(e.code)) e.preventDefault();
 });
@@ -784,7 +843,7 @@ function updateAmmoHUD(){
   const w=WEAPONS[player.weaponIdx];
   ammoEl.innerHTML=`${player.ammo} <span style="font-size:16px;color:#8fa3e8">/ ∞</span>`;
   wnameEl.textContent=w.name;
-  reloadHint.textContent=player.reloading>0?`RELOADING ${player.reloading.toFixed(1)}s`:'R reload · 1/2/3 weapons';
+  reloadHint.textContent=player.reloading>0?`RELOADING ${player.reloading.toFixed(1)}s`:'R reload · 1/2/3/4 weapons';
 }
 function playerInput(){
   const inp={mx:0,mz:0,jump:false,crouch:false,sprint:false};
@@ -796,6 +855,7 @@ function playerInput(){
   inp.crouch=!!(keys.KeyC||keys.ControlLeft||keys.KeyX);
   inp.sprint=!!keys.ShiftLeft||!!keys.ShiftRight;
   if(scoped&&player.weaponIdx===2) inp.sprint=false;
+  if(player.weaponIdx===3) inp.sprint=false;
   return inp;
 }
 // touch (basic): left half joystick-ish forward, right drag look, tap fire button handled in HUD? Minimal:
@@ -819,7 +879,7 @@ const DEFAULT_SERVER='https://klunker-server.onrender.com';
 function serverURL(){ return new URLSearchParams(location.search).get('server') || (SETTINGS.server||'').trim() || DEFAULT_SERVER; }
 function ensureRemoteEnt(id,name){
   let ent=entities.find(e=>e.netId===id);
-  if(!ent){ ent=makeEntity(name||'Guest',0x54a0ff,0xffd34d,'remote'); ent.netId=id; ent.targetPos=new THREE.Vector3(); ent.hp=100; spawnPoint(ent); }
+  if(!ent){ const rc=remoteColors(name); ent=makeEntity(name||'Guest',rc[0],rc[1],'remote'); ent.netId=id; ent.targetPos=new THREE.Vector3(); ent.hp=100; spawnPoint(ent); }
   else ent.name=name||ent.name;
   return ent;
 }
@@ -828,10 +888,10 @@ function connectAuthoritative(code){
   try{ if(authSock) authSock.disconnect(); }catch(e){}
   clearInterval(authWakeTimer); let wakeSecs=0; setMp('Connecting to authoritative server… first join after idle can take up to ~50s while the free server wakes.'); authWakeTimer=setInterval(()=>{ if(authSock&&authSock.connected){clearInterval(authWakeTimer);return;} wakeSecs+=5; setMp(`Waking authoritative server… ${wakeSecs}s — free instance spin-down wake can take up to ~50s. Bots are playable meanwhile.`); },5000);
   authSock=io(url,{transports:['websocket','polling'],reconnectionAttempts:12,reconnectionDelay:2000});
-  authSock.on('connect',()=>{ clearInterval(authWakeTimer); setLocalBotsSuspended(true); authId=authSock.id; authRoom=code; authSock.emit('join',{code,name:player.name,map:currentMap}); setMp(`Authoritative room ${code} — server validates hits. Bots fill locally until they join.`); });
-  authSock.on('snap',(list)=>{ authRoster=list; for(const q of list){ if(q.id===authId) { if(q.hp!==undefined && Math.abs(q.hp-player.hp)>0.5){ player.hp=q.hp; } if(q.kills!==undefined)player.kills=q.kills; if(q.deaths!==undefined)player.deaths=q.deaths; continue; }
+  authSock.on('connect',()=>{ clearInterval(authWakeTimer); setLocalBotsSuspended(true); authId=authSock.id; authRoom=code; authSock.emit('join',{code,name:currentName(),map:currentMap,skin:SETTINGS.skin}); setMp(`Authoritative room ${code} — server validates hits. Bots fill locally until they join.`); });
+  authSock.on('snap',(list)=>{ authRoster=list; for(const q of list){ if(q.id===authId) { if(q.hp!==undefined && Math.abs(q.hp-player.hp)>0.5){ player.hp=q.hp; } if(q.kills!==undefined)player.kills=q.kills; if(q.deaths!==undefined)player.deaths=q.deaths; syncCareer(); continue; }
     const ent=ensureRemoteEnt(q.id,q.name); ent.targetPos.set(q.x,q.y,q.z); ent.pos.lerp(ent.targetPos,.5);
-    ent.yaw=q.yaw; ent.pitch=q.pitch||0; ent.weaponIdx=q.wi||0; ent.crouch=!!q.cr;
+    ent.yaw=q.yaw; ent.pitch=q.pitch||0; ent.weaponIdx=q.wi||0; ent.crouch=!!q.cr; if(q.skin&&q.skin!==ent.skin) applySkin(ent,q.skin);
     if(q.hp!==undefined&&ent.hp!==q.hp){ ent.hp=q.hp; if(ent.body)drawHpBar(ent); }
     if(q.kills!==undefined)ent.kills=q.kills; if(q.deaths!==undefined)ent.deaths=q.deaths; ent.alive=q.alive!==false; if(ent.body) ent.body.group.visible=ent.alive; } });
   authSock.on('roster',(list)=>{ authRoster=list; setMp(`Authoritative room ${code}: ${list.length} player(s) connected`); });
@@ -844,7 +904,7 @@ function connectAuthoritative(code){
 }
 let authTickT=0;
 function authTick(dt){ if(!authSock||!authSock.connected) return; authTickT-=dt; if(authTickT>0) return; authTickT=.05;
-  authSock.emit('input',{x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw,pitch:player.pitch,wi:player.weaponIdx,cr:player.crouch}); }
+  authSock.emit('input',{x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw,pitch:player.pitch,wi:player.weaponIdx,cr:player.crouch,skin:SETTINGS.skin}); }
 
 // ---------- PeerJS multiplayer (host relays; bots fill every room) ----------
 let peer=null, myPeerId=null, roomCode='', isHost=false, hostConn=null, guestConns=new Map(), netId='host-'+Math.random().toString(36).slice(2,7);
@@ -860,16 +920,16 @@ function handleNetMsg(fromId,msg){
   if(!msg||!msg.t) return;
   if(msg.t==='hello'){
     let ent=entities.find(e=>e.kind==='remote'&&e.netId===msg.nid);
-    if(!ent){ ent=makeEntity(msg.name||'Guest',0x54a0ff,0xffd34d,'remote'); ent.netId=msg.nid; ent.peerId=fromId; spawnPoint(ent); }
+    if(!ent){ const rc1=remoteColors(msg.name); ent=makeEntity(msg.name||'Guest',rc1[0],rc1[1],'remote'); ent.netId=msg.nid; ent.peerId=fromId; spawnPoint(ent); if(msg.skin) applySkin(ent,msg.skin); }
     ent.name=msg.name||ent.name;
     const c=guestConns.get(fromId); if(c) guestConns.set(fromId,{...c,name:ent.name,nid:msg.nid});
     return;
   }
   if(msg.t==='state'){
     let ent=entities.find(e=>e.netId===msg.nid);
-    if(!ent){ ent=makeEntity(msg.name||'Guest',0x54a0ff,0xffd34d,'remote'); ent.netId=msg.nid; ent.peerId=fromId; ent.pos.fromArray(msg.pos); spawnPoint(ent); ent.pos.fromArray(msg.pos); }
+    if(!ent){ const rc2=remoteColors(msg.name); ent=makeEntity(msg.name||'Guest',rc2[0],rc2[1],'remote'); ent.netId=msg.nid; ent.peerId=fromId; ent.pos.fromArray(msg.pos); spawnPoint(ent); ent.pos.fromArray(msg.pos); if(msg.skin) applySkin(ent,msg.skin); }
     ent.targetPos=ent.targetPos||new THREE.Vector3(); ent.targetPos.fromArray(msg.pos);
-    ent.yaw=msg.yaw; ent.pitch=msg.pitch||0; ent.weaponIdx=msg.wi||0; ent.crouch=!!msg.cr;
+    ent.yaw=msg.yaw; ent.pitch=msg.pitch||0; ent.weaponIdx=msg.wi||0; ent.crouch=!!msg.cr; if(msg.skin&&msg.skin!==ent.skin) applySkin(ent,msg.skin);
     if(msg.hp!==undefined&&ent.hp!==msg.hp){ ent.hp=msg.hp; if(ent.body)drawHpBar(ent); }
     ent.alive=msg.alive!==false;
     if(ent.body) ent.body.group.visible=ent.alive;
@@ -945,7 +1005,7 @@ function netTick(dt){
   if(authSock&&authSock.connected){ authTick(dt); return; }
   if(!peer) return;
   netTimer-=dt; if(netTimer>0) return; netTimer=0.066;
-  broadcast({t:'state',nid:netId,name:player.name,pos:player.pos.toArray(),yaw:player.yaw,pitch:player.pitch,wi:player.weaponIdx,cr:player.crouch,hp:Math.round(player.hp),alive:player.alive});
+  broadcast({t:'state',nid:netId,name:player.name,pos:player.pos.toArray(),yaw:player.yaw,pitch:player.pitch,wi:player.weaponIdx,cr:player.crouch,hp:Math.round(player.hp),alive:player.alive,skin:SETTINGS.skin});
 }
 
 // ---------- HUD / minimap ----------
@@ -986,13 +1046,19 @@ function updateHUD(dt){
 const clock=new THREE.Clock();
 let started=false, autoMode=false, fpsFrames=0, fpsTime=0, fpsShown=60;
 const menuEl=document.getElementById('menu'), pauseEl=document.getElementById('pause');
+function currentName(){
+  const v=((document.getElementById('name')||{}).value||'').trim();
+  if(v){ player.name=v.toUpperCase().slice(0,16); SETTINGS.name=v; saveSettings(); }
+  return player.name;
+}
 function startGame(){
   audio(); started=true; document.body.classList.add('playing'); menuEl.style.display='none'; pauseEl.style.display='none';
   sens=SETTINGS.sens||sens; fovBase=SETTINGS.fov||fovBase;
-  const nm=(document.getElementById('name').value||'Ibby').trim()||'Ibby';
-  player.name=nm.toUpperCase().slice(0,16); pnameEl.textContent=player.name;
+  const nm=currentName();
+  pnameEl.textContent=player.name;
+  if(!careerMatchCounted){ careerMatchCounted=true; CAREER.matches++; saveCareer(); renderCareer(); }
   // broadcast hello with new name
-  broadcast({t:'hello',nid:netId,name:player.name});
+  broadcast({t:'hello',nid:netId,name:player.name,skin:SETTINGS.skin});
   if(!autoMode) canvas.requestPointerLock();
   feed(`<span style="color:#7CFF6B">Match live</span> · ${bots.length} bots + you. First to frag, respawn 2s.`);
   updateAmmoHUD();
@@ -1055,6 +1121,7 @@ function animate(){
     }
     netTick(dt);
   } else {
+    if(player.body){ player.body.group.visible=!started; player.body.hpBar.visible=false; player.body.group.position.copy(player.pos); player.body.group.rotation.y=player.yaw+Math.PI; }
     // menu orbit cam (pretty backdrop behind menu)
     const t=now/1000; camera.position.set(Math.sin(t*.07)*26,15,Math.cos(t*.07)*26);
     camera.lookAt(0,1.5,0);
@@ -1063,6 +1130,7 @@ function animate(){
   // sync bot/remote meshes
   for(const e of entities){
     if(!e.body) continue;
+    if(e===player&&started){ e.body.group.visible=false; continue; }
     const g=e.body.group; g.position.copy(e.pos); g.rotation.y=e.yaw+Math.PI;
     // pitch gun arm slightly
     e.body.gun.rotation.x=-(e.pitch||0);
@@ -1123,6 +1191,8 @@ if(new URLSearchParams(location.search).has('auto')){
     $('setFov').value=SETTINGS.fov; $('fovVal').textContent=Math.round(SETTINGS.fov)+'°';
     $('setDpr').value=String(SETTINGS.dpr); $('setShadows').checked=!!SETTINGS.shadows; $('setInvert').checked=!!SETTINGS.invertY;
     $('setServer').value=SETTINGS.server||DEFAULT_SERVER; $('mapSelect').value=currentMap;
+    if($('skinSelect')) $('skinSelect').value=SETTINGS.skin||'neon';
+    if($('name')&&SETTINGS.name) $('name').value=SETTINGS.name;
   };
   apply();
   $('settingsBtn').onclick=()=>{ const b=$('settingsBox'); b.style.display=b.style.display==='block'?'none':'block'; apply(); };
@@ -1132,6 +1202,9 @@ if(new URLSearchParams(location.search).has('auto')){
   $('setShadows').onchange=e=>{ SETTINGS.shadows=e.target.checked; sun.castShadow=SETTINGS.shadows; saveSettings(); };
   $('setInvert').onchange=e=>{ SETTINGS.invertY=e.target.checked; saveSettings(); };
   $('setServer').onchange=e=>{ SETTINGS.server=e.target.value.trim(); saveSettings(); setMp(SETTINGS.server?'Server saved — Create/Join room uses authoritative mode.':'Server cleared — default hosted server will be used.'); };
+  if($('skinSelect')) $('skinSelect').onchange=e=>{ SETTINGS.skin=e.target.value; saveSettings(); applySkin(player,SETTINGS.skin); setMp('Skin saved: '+skinOf(SETTINGS.skin).label+' — opponents in authoritative rooms see it too.'); };
+  if($('name')) $('name').addEventListener('change',e=>{ SETTINGS.name=e.target.value.trim(); saveSettings(); });
+  renderCareer();
   $('mapSelect').onchange=e=>{
     const m=e.target.value; SETTINGS.map=m; saveSettings();
     buildMap(m);
@@ -1199,12 +1272,13 @@ if(new URLSearchParams(location.search).has('selftest')){
   renderer.info.reset(); renderer.render(scene,camera);
   out.drawCalls=renderer.info.render.calls; out.triangles=renderer.info.render.triangles;
   // 7) settings persist shape
-  out.settings={sens:SETTINGS.sens,fov:SETTINGS.fov,dpr:SETTINGS.dpr,shadows:SETTINGS.shadows,server:serverURL()}; renderBoard(); out.boardRows=boardBody.querySelectorAll('tr').length;
+  out.settings={sens:SETTINGS.sens,fov:SETTINGS.fov,dpr:SETTINGS.dpr,shadows:SETTINGS.shadows,server:serverURL()};
+  out.v6={weapons:WEAPONS.length, shotgunPellets:WEAPONS[3].pellets, shotgunDmg:WEAPONS[3].dmg, skin:SETTINGS.skin, skins:Object.keys(SKINS).length, careerMatches:CAREER.matches, careerKills:CAREER.kills, level:careerLevel()}; renderBoard(); out.boardRows=boardBody.querySelectorAll('tr').length;
   out.authClientLoaded=typeof io!=='undefined';
-  out.ok = out.groundSpeed>5 && out.bhopMaxSpeed>=5.5 && out.combat.shots>=3 && out.combat.botHp<100 && out.maps.lockdownColliders>20 && out.maps.laneClear && out.maps.docksColliders>40 && out.maps.docksLaneClear && out.maps.restored==='depot' && out.authClientLoaded && out.boardRows>=8 && out.drawCalls>0 && out.drawCalls<500;
+  out.ok = out.groundSpeed>5 && out.bhopMaxSpeed>=5.5 && out.combat.shots>=3 && out.combat.botHp<100 && out.maps.lockdownColliders>20 && out.maps.laneClear && out.maps.docksColliders>40 && out.maps.docksLaneClear && out.maps.restored==='depot' && out.authClientLoaded && out.boardRows>=8 && out.drawCalls>0 && out.drawCalls<500 && out.v6.weapons===4 && out.v6.shotgunPellets===8 && out.v6.skins>=4;
   const pre=document.createElement('pre'); pre.id='selftest'; pre.textContent='SELFTEST '+JSON.stringify(out);
   document.body.appendChild(pre);
   document.title='SELFTEST '+(out.ok?'PASS':'FAIL');
 }
 
-window.__klunker={player,bots,entities,camera,scene,startGame,playerFire,stepEntity,buildMap,SETTINGS,serverURL,connectAuthoritative,get authSock(){return authSock},damage,colliders,MAPS,get currentMap(){return currentMap},renderBoard,get authRoster(){return authRoster},get localBotsSuspended(){return localBotsSuspended},THREE};
+window.__klunker={player,bots,entities,camera,scene,startGame,playerFire,stepEntity,buildMap,SETTINGS,serverURL,connectAuthoritative,get authSock(){return authSock},damage,colliders,MAPS,get currentMap(){return currentMap},renderBoard,get authRoster(){return authRoster},get localBotsSuspended(){return localBotsSuspended},THREE,WEAPONS,SKINS,CAREER,applySkin,syncCareer,renderCareer};

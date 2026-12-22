@@ -56,7 +56,7 @@ kbd{background:#1e2a4d;border:1px solid #41538a;border-bottom-width:3px;border-r
 <div class="hud" id="cross"><i></i><i></i><i></i><i></i></div>
 <div class="hud" id="hit">✕</div>
 <div class="hud" id="bottomLeft"><span class="badge" id="pname">YOU</span> <b id="hpText">100 HP</b><div id="hpBarWrap"><div id="hpBar"></div></div><div style="font-size:11px;color:#b9c6ff;margin-top:5px" id="fps">— FPS</div></div>
-<div class="hud" id="ammoBox"><div style="font-size:11px;letter-spacing:2px;color:#9fb4ff" id="wname">RIFLE · AUTO</div><div id="ammo">30 <span style="font-size:16px;color:#8fa3e8">/ ∞</span></div><div style="font-size:11px;color:#8fa3e8" id="reloadHint">R reload · 1/2/3 weapons</div></div>
+<div class="hud" id="ammoBox"><div style="font-size:11px;letter-spacing:2px;color:#9fb4ff" id="wname">RIFLE · AUTO</div><div id="ammo">30 <span style="font-size:16px;color:#8fa3e8">/ ∞</span></div><div style="font-size:11px;color:#8fa3e8" id="reloadHint">R reload · 1/2/3/4 weapons</div></div>
 <div id="pause"><div class="card" style="width:min(420px,92vw);text-align:center"><div class="logo" style="font-size:36px">PAUSED</div><p class="sub">Click to jump back in. Your bots kept fighting.</p><button class="primary" id="resumeBtn" style="width:100%">Resume</button></div></div>
 <div id="menu"><div class="card">
 <div class="logo">klunker<span>.io</span></div>
@@ -69,6 +69,12 @@ kbd{background:#1e2a4d;border:1px solid #41538a;border-bottom-width:3px;border-r
 <option value="depot">Depot — open blocks + containers</option>
 <option value="lockdown">Lockdown — fortress lanes + platforms</option>
 <option value="docks">Docks — container yards + warehouses</option></select></div>
+<div style="margin-top:12px"><label style="font-size:12px;letter-spacing:2px;color:#9fb4ff">LOADOUT SKIN</label>
+<select id="skinSelect" style="width:100%;padding:11px;border-radius:12px;border:1px solid #334;background:#0f1730;color:#fff;font-weight:800;font-size:16px;margin-top:4px">
+<option value="neon">Neon Ops — blue / green</option>
+<option value="ember">Ember — red / amber</option>
+<option value="violet">Violet — purple / pink</option>
+<option value="ghost">Ghost — white / mint</option></select></div>
 <div class="row"><button class="secondary" id="hostBtn">Create room</button><button class="ghost" id="joinBtn">Join room</button></div>
 <div id="roomBox" class="row"><input id="roomCode" placeholder="Room code e.g. KL-4821" style="flex:2;padding:12px;border-radius:12px;border:1px solid #334;background:#0f1730;color:#fff;font-weight:800;text-transform:uppercase"></div>
 <div id="settingsBox">
@@ -81,17 +87,18 @@ kbd{background:#1e2a4d;border:1px solid #41538a;border-bottom-width:3px;border-r
 <label>AUTHORITATIVE SERVER URL</label><input id="setServer" type="text" placeholder="https://klunker-server.onrender.com">
 <div style="font-size:12px;color:#7e93d8;margin-top:8px">Settings save to this browser automatically. Default: the hosted authoritative server at klunker-server.onrender.com — Create/Join room runs server-validated rooms. Paste another server URL here (or ?server=…) to override.</div>
 </div>
+<div id="careerLine" style="font-size:13px;color:#7CFF6B;margin-top:10px;min-height:18px"></div>
 <div id="mpStatus"></div>
 <div class="keys">
 <span><kbd>W A S D</kbd> move</span><span><kbd>Mouse</kbd> look · <kbd>Click</kbd> shoot</span>
 <span><kbd>Space</kbd> jump / bhop</span><span><kbd>C / Ctrl</kbd> crouch · slide</span>
-<span><kbd>Shift</kbd> sprint</span><span><kbd>1</kbd> Rifle <kbd>2</kbd> SMG <kbd>3</kbd> Sniper</span>
+<span><kbd>Shift</kbd> sprint</span><span><kbd>1</kbd> Rifle <kbd>2</kbd> SMG <kbd>3</kbd> Sniper <kbd>4</kbd> Shotgun</span>
 <span><kbd>R</kbd> reload</span><span><kbd>Right-click</kbd> scope (sniper)</span>
 </div>
 <div style="margin-top:14px;font-size:12px;color:#7e93d8">Desktop + mouse recommended. Share the room code with a friend — first player hosts, everyone else sees live positions &amp; shots.</div>
 </div></div>
 <script src="./vendor/peer.min.js"></script>
 <script src="./vendor/socket.io.min.js"></script>
-<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <script type="module" src="./app.js"></script>
 </body></html>

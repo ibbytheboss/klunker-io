@@ -9,7 +9,7 @@ Overrides: `?auto=1` attract demo, `?selftest=1` deterministic checks (prints SE
 ## What's in it
 - Custom engine layer in `app.js`: instanced map (one draw call per material), pooled tracers/particles/muzzle flash, procedural canvas textures (no asset downloads), one shadow sun, ACES tone mapping + fog, adaptive pixel ratio, procedural WebAudio gunfire (no audio assets), distant skyline + clouds backdrop.
 - Movement: Quake-style friction/acceleration, bunny-hop momentum, crouch-slide boosts, coyote time + jump buffering.
-- Guns: Rifle auto, SMG rapid, Sniper scoped (right-click). Recoil, tracers, hitmarkers, killfeed, reload animation.
+- Guns: Rifle auto, SMG rapid, Sniper scoped (right-click), Shotgun pump with 8 server-decided pellets (key 4). Recoil, tracers, hitmarkers, killfeed, reload animation.
 - 7 bots running the same controller (waypoints, LOS, reaction-delayed aim). Arena never empty.
 - Multiplayer now: hosted authoritative rooms by default (Create room -> share KL-#### code -> Join room) on `klunker-server.onrender.com`. Bots fill every room locally.
 - Authoritative server in `server/` (Node + Socket.IO, 20Hz snapshots, clamped inputs, /health, Dockerfile + fly.toml for Fly.io).
@@ -18,8 +18,8 @@ Overrides: `?auto=1` attract demo, `?selftest=1` deterministic checks (prints SE
 - Wake UX: while the free Render server wakes (up to ~50s after idle) the lobby status counts up instead of looking stuck; bots remain playable.
 - Body-ray note: server tests head sphere first only as nearest-hit candidate, otherwise body sphere — a miss means wall occlusion, rate-limit drop or target moved; head-by-ray damage is server-computed.
 
-Controls: WASD, mouse, click shoot, Space bhop, C/Ctrl crouch-slide, Shift sprint, 1/2/3 weapons, R reload, right-click scope.
-Stack: Three.js 0.160 + PeerJS vendored in vendor/, Socket.IO server, zero build step, zero external assets.
+Controls: WASD, mouse, click shoot, Space bhop, C/Ctrl crouch-slide, Shift sprint, 1/2/3/4 weapons, R reload, right-click scope (sniper).
+Stack: Three.js 0.160 minified (670,681 bytes, vendor/three.module.min.js) + PeerJS vendored in vendor/, Socket.IO server, zero build step, zero external assets.
 
 ## v2 (Dec 21 iteration)
 - Three maps: Depot (open blocks + containers), Lockdown (symmetric fortress, clear central lane, raised platforms, corner fortresses) and Docks (container yards + warehouses, dock lane along X). Lobby map picker; per-map spawns/waypoints for bots.
@@ -41,3 +41,10 @@ Stack: Three.js 0.160 + PeerJS vendored in vendor/, Socket.IO server, zero build
 - Detailed gun models: layered receiver/stock, vented handguard, muzzle brakes/suppressor, drum and curved mags, trigger guard, sniper scope with lens glint, bolt handle/knob and folded bipod.
 - Pooled brass shell casings eject on every shot (player and bots), bounce and fade; particles now render as soft sprites, not squares.
 - Third map Docks with matching server data in `server/maps.json`; self-test also reports real draw calls/triangles for the built scene.
+
+## v6 (Dec 21, payload + identity iteration)
+- Payload cut: vendored Three.js switched from the 1,272,972-byte unminified build to the official 0.160 minified module (670,681 bytes) via the import map — same API, roughly half the renderer download before gzip.
+- Fourth weapon: pump shotgun (key 4), 8 pellets. The authoritative server rolls per-pellet spread and applies each pellet through the same AABB/sphere raycast, so shotgun damage is fully server-decided; local bot/player pellet visuals mirror it.
+- Player identity: callsign now persists in localStorage, four loadout skins (Neon Ops, Ember, Violet, Ghost) tint your character body, are saved in Settings, and are broadcast in authoritative joins/inputs and PeerJS state so opponents see your skin. Remote players get stable name-derived colours.
+- Career profile: matches, kills, deaths, best match and level (1 per 25 career kills) persist in `klunker.career` on this browser and show under the lobby card. Career credits only count once a match has started, so menu-orbit bot fights do not inflate stats.
+- Server now reports `klunker-authoritative-v6` on /health, accepts weapon index 3, and includes each player's skin in roster/snapshots.
