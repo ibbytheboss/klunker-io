@@ -17,6 +17,7 @@ const CLASSES={
   scout:{label:'Scout', hp:85, speed:1.15, weapon:1, desc:'Fast SMG duelist'},
   marksman:{label:'Marksman', hp:90, speed:0.95, weapon:2, desc:'Long-range sniper'},
   brute:{label:'Brute', hp:140, speed:0.85, weapon:3, desc:'Tanky shotgun rusher'},
+  gunner:{label:'Gunner', hp:115, speed:0.92, weapon:4, desc:'Sustained-fire LMG gunner'},
 };
 const CLASS_KEYS=Object.keys(CLASSES);
 function classOf(ent){ return CLASSES[ent&&ent.classKey]||CLASSES.assault; }
@@ -356,10 +357,11 @@ const WEAPONS=[
  {name:'SMG · RAPID',  dmg:13, interval:0.055, mag:45, reload:1.2, spread:0.016, kick:0.5, range:140, auto:true, pellets:1, falloff:0.4},
  {name:'SNIPER · BOLT',dmg:95, interval:1.05,  mag:5,  reload:2.2, spread:0.0005,kick:3.2, range:300, auto:false,pellets:1, falloff:1},
  {name:'SHOTGUN · PUMP',dmg:9, interval:0.85, mag:6,  reload:2.0, spread:0.045, kick:2.6, range:70,  auto:false,pellets:8, falloff:0.25},
+ {name:'LMG · HEAVY',  dmg:18, interval:0.11, mag:75, reload:3.2, spread:0.012, kick:1.1, range:180, auto:true, pellets:1, falloff:0.5},
 ];
 function buildGunModel(idx){
   const g=new THREE.Group();
-  const bodyM=new THREE.MeshStandardMaterial({color:idx===3?0x6b4a2f:idx===2?0x3d4a5e:idx===1?0x4d6172:0x55687e,roughness:.38,metalness:.68});
+  const bodyM=new THREE.MeshStandardMaterial({color:idx===4?0x5c5142:idx===3?0x6b4a2f:idx===2?0x3d4a5e:idx===1?0x4d6172:0x55687e,roughness:.38,metalness:.68});
   const accM=new THREE.MeshStandardMaterial({color:idx===3?0xff9f43:idx===0?0xff7847:idx===1?0x2fb7a5:0xf2c94c,roughness:.42,metalness:.35,emissive:idx===3?0x3a2002:idx===0?0x381204:idx===1?0x023a34:0x3a2c02});
   const darkM=new THREE.MeshStandardMaterial({color:0x14181f,roughness:.5,metalness:.55});
   const gripM=new THREE.MeshStandardMaterial({color:0x1e242e,roughness:.85,metalness:.1});
@@ -395,6 +397,7 @@ function buildGunModel(idx){
     add(new THREE.BoxGeometry(.10,.02,.30),darkM,-.06,-.055,-.75,0,0,-.5);
   }
   if(idx===0){ add(new THREE.CylinderGeometry(.04,.04,.05,12),accM,0,.02,-L*.62-hgLen/2-bLen-.13,Math.PI/2); }
+  if(idx===4){ add(new THREE.CylinderGeometry(.07,.07,.11,12),darkM,0,-.13,-L*.42,0,0,Math.PI/2); }
   if(idx===3){ add(new THREE.CylinderGeometry(.032,.032,hgLen*.8,10),darkM,0,-.055,-L*.62,Math.PI/2); add(new THREE.BoxGeometry(.09,.07,.16),gripM,0,-.06,-L*.72); add(new THREE.CylinderGeometry(.03,.03,bLen*.7,10),darkM,0,.045,-L*.62-hgLen/2-bLen/2,Math.PI/2); }
   const tip=new THREE.Object3D(); tip.position.set(0,.02,-L*.62-hgLen/2-bLen-(idx===1?.18:.12)); g.add(tip); g.userData.tip=tip;
   const eject=new THREE.Object3D(); eject.position.set(.07,.045,-.24); g.add(eject); g.userData.eject=eject;
@@ -754,7 +757,7 @@ function applySkin(ent,key){
   const sk=skinOf(key); ent.skin=SKINS[key]?key:'neon'; ent.color=sk.suit;
   if(ent.body){ ent.body.suit.color.setHex(sk.suit); ent.body.acc.color.setHex(sk.accent); applyTeamTint(ent); }
 }
-const bots=BOT_DEFS.map(([n,c,a],i)=>{ const b=makeEntity(n,c,a,'bot'); applyClass(b,CLASS_KEYS[i%4],true); spawnPoint(b); return b; });
+const bots=BOT_DEFS.map(([n,c,a],i)=>{ const b=makeEntity(n,c,a,'bot'); applyClass(b,CLASS_KEYS[i%CLASS_KEYS.length],true); spawnPoint(b); return b; });
 assignLocalTeams();
 
 // ---------- Bots AI (same controller) ----------
@@ -789,7 +792,7 @@ function botThink(bot,dt){
     const aimPitch=Math.atan2(chest.y-eye.y,Math.hypot(chest.x-eye.x,chest.z-eye.z));
     bot.yaw=aimYaw; bot.pitch=THREE.MathUtils.clamp(aimPitch,-1,1);
     // keep preferred range by weapon
-    const pref=bot.weaponIdx===3?7:bot.weaponIdx===2?24:bot.weaponIdx===1?9:15;
+    const pref=bot.weaponIdx===3?7:bot.weaponIdx===2?24:bot.weaponIdx===1?9:bot.weaponIdx===4?18:15;
     const sin=Math.sin(bot.yaw),cos=Math.cos(bot.yaw);
     inp.mz = dist>pref+2?1:(dist<pref-3?-0.6:0);
     inp.mx = ai.strafeDir*(dist<20?1:0.3);
@@ -933,7 +936,7 @@ function renderBoard(){
   boardBody.innerHTML='<table>'+rows.map(r=>`<tr style="${r.you?'color:#7CFF6B':''}"><td>${showTeams?(r.team===0?'RED ':r.team===1?'BLU ':''):(r.bot?'🤖 ':'')}${r.name}${r.you?' (YOU)':''}</td><td class="r">${r.k} / ${r.d}</td><td class="r">${r.alive?r.hp+' HP':'DEAD'}</td></tr>`).join('')+'</table>'+(showTeams?`<div style="text-align:center;font-weight:900;margin-top:6px"><span style="color:#ff6b7a">RED ${teamTotals[0]}</span> · <span style="color:#7db8ff">BLUE ${teamTotals[1]}</span></div>`:'')+'<div style="text-align:center;color:#7e93d8;font-size:11px;margin-top:6px">'+(authSock&&authSock.connected?'Authoritative room '+authRoom+(showTeams?' · Teams 4v4':''):'Local bots — start/join a room for server players')+'</div>';
 }
 addEventListener('keydown',e=>{ keys[e.code]=true; if(e.code==='Tab'){ e.preventDefault(); renderBoard(); boardEl.classList.add('show'); }
-  if(e.code==='Digit1') equip(0); if(e.code==='Digit2') equip(1); if(e.code==='Digit3') equip(2); if(e.code==='Digit4') equip(3);
+  if(e.code==='Digit1') equip(0); if(e.code==='Digit2') equip(1); if(e.code==='Digit3') equip(2); if(e.code==='Digit4') equip(3); if(e.code==='Digit5') equip(4);
   if(e.code==='KeyR') startReload(player);
   if(['Space','ControlLeft'].includes(e.code)) e.preventDefault();
 });
@@ -1422,11 +1425,11 @@ if(new URLSearchParams(location.search).has('selftest')){
     applyClass(player,'brute',true);
     player.pos.set(0,0,20); player.vel.set(0,0,0); player.hp=50; player.lastHurtAt=performance.now()-5000; player.alive=true;
     for(let i=0;i<60;i++) stepEntity(player,{mx:0,mz:0,jump:false,crouch:false,sprint:false},1/60);
-    out.v10={serverCareerType:typeof serverCareer, maps:Object.keys(MAPS).length}; out.v11={careerPersist:'server/career.json'}; out.v8={classes:CLASS_KEYS.length, bruteHp:140, bruteMaxHp:player.maxHp, bruteWeapon:CLASSES.brute.weapon, scoutHp:CLASSES.scout.hp, scoutSpeed:CLASSES.scout.speed, regenHpAfter:Math.round(player.hp), playerClassNow:player.classKey};
+    out.v10={serverCareerType:typeof serverCareer, maps:Object.keys(MAPS).length}; out.v11={careerPersist:'server/career.json'}; out.v12={weapons:WEAPONS.length, classes:CLASS_KEYS.length, gunnerWeapon:CLASSES.gunner.weapon, gunnerHp:CLASSES.gunner.hp}; out.v8={classes:CLASS_KEYS.length, bruteHp:140, bruteMaxHp:player.maxHp, bruteWeapon:CLASSES.brute.weapon, scoutHp:CLASSES.scout.hp, scoutSpeed:CLASSES.scout.speed, regenHpAfter:Math.round(player.hp), playerClassNow:player.classKey};
     applyClass(player,prevCls,true); }
   renderBoard(); out.boardRows=boardBody.querySelectorAll('tr').length;
   out.authClientLoaded=typeof io!=='undefined';
-  out.ok = out.groundSpeed>5 && out.bhopMaxSpeed>=5.5 && out.combat.shots>=3 && out.combat.botHp<100 && out.maps.lockdownColliders>20 && out.maps.laneClear && out.maps.docksColliders>40 && out.maps.docksLaneClear && out.maps.restored==='depot' && out.authClientLoaded && out.boardRows>=8 && out.drawCalls>0 && out.drawCalls<500 && out.v6.weapons===4 && out.v6.shotgunPellets===8 && out.v6.skins>=4 && out.maps.foundryColliders>40 && out.maps.foundryLaneClear && out.v7.enemyBot1===true && out.v7.friendlyBot0===false && out.v7.streakAfterKill===3 && out.v7.maps>=4 && out.maps.skylineColliders>40 && out.maps.skylineLaneClear && out.v10.maps>=5 && out.v8.classes===4 && out.v8.bruteMaxHp===140 && out.v8.bruteWeapon===3 && out.v8.regenHpAfter>50;
+  out.ok = out.groundSpeed>5 && out.bhopMaxSpeed>=5.5 && out.combat.shots>=3 && out.combat.botHp<100 && out.maps.lockdownColliders>20 && out.maps.laneClear && out.maps.docksColliders>40 && out.maps.docksLaneClear && out.maps.restored==='depot' && out.authClientLoaded && out.boardRows>=8 && out.drawCalls>0 && out.drawCalls<500 && out.v6.weapons>=5 && out.v6.shotgunPellets===8 && out.v6.skins>=4 && out.maps.foundryColliders>40 && out.maps.foundryLaneClear && out.v7.enemyBot1===true && out.v7.friendlyBot0===false && out.v7.streakAfterKill===3 && out.v7.maps>=4 && out.maps.skylineColliders>40 && out.maps.skylineLaneClear && out.v10.maps>=5 && out.v8.classes>=5 && out.v12.gunnerWeapon===4 && out.v12.gunnerHp===115 && out.v8.bruteMaxHp===140 && out.v8.bruteWeapon===3 && out.v8.regenHpAfter>50;
   const pre=document.createElement('pre'); pre.id='selftest'; pre.textContent='SELFTEST '+JSON.stringify(out);
   document.body.appendChild(pre);
   document.title='SELFTEST '+(out.ok?'PASS':'FAIL');
