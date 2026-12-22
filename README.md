@@ -71,3 +71,8 @@ Stack: Three.js 0.160 minified (670,681 bytes, vendor/three.module.min.js) + Pee
 ## v9 (Dec 21, Skyline + FPS proofs)
 - Fifth map **Skyline** (rooftop arena, 57 colliders dumped from the running client into server/maps.json, lane-clear checked in self-test), wired in lobby picker and server allowlist; server reports `klunker-authoritative-v9`.
 - v8.1 FPS fix (see above) is included. Real-hardware FPS on Ibrahim's MacBook Air was 30 pre-fix; recheck on the fixed build is still pending his reload (no claim made from headless numbers).
+
+## v10 (Dec 21, server career + deeper auto-quality)
+- Server-side career keyed by callsign (in-memory on the free server; lost on restart/deploy): server credits kills/deaths/matches from its own applyRay/join path (bots excluded), broadcasts `career` in pub()/snapshots, and serves `GET /career?name=`. Client merges server career (max) with localStorage career and shows `synced ✓` in the lobby career line. No passwords/accounts — callsign is the identity, same trust level as the roster name today.
+- Deeper FPS fallback: if frame rate is still <35 FPS at the 0.6 DPR floor, shadows auto-disable (restore anytime in Settings). Earlier steps unchanged: DPR default 1.25, saved >=1.5 migrated down, 1024 shadow map, adaptive DPR every 0.25s.
+- Server reports `klunker-authoritative-v10`.
