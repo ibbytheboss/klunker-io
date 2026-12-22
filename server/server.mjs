@@ -1,9 +1,10 @@
-// klunker.io authoritative server v12: the SERVER decides hits and simulates bots.
+// klunker.io authoritative server v13: the SERVER decides hits and simulates bots.
 // Client sends only: inputs (move/yaw/pitch/weapon/crouch) and shot rays (origin+dir+weapon+map).
 // Server raycasts the ray against the exported map AABBs and victim spheres (head/body),
 // applies server-owned HP/damage, rate-limits per weapon, clamps speed (anti-teleport),
 // spawns per-map, and broadcasts 20Hz snapshots. Client victim/headshot claims are ignored.
 import { createServer } from 'node:http';
+import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync, writeFile } from 'node:fs';
 import { Server } from 'socket.io';
 
@@ -30,23 +31,49 @@ function maxHpOf(p){ return (p && CLASSES[p.classKey]) ? CLASSES[p.classKey].hp 
 
 // --- server-side career (v10, persisted v11): keyed by normalized callsign, saved to career.json on disk ---
 const careerByName = new Map();
+// --- accounts (v13): password login protects a callsign's career. Salted scrypt hashes only, never plaintext.
+const accountsByName = new Map(); // key -> {salt, hash}
+const tokensByValue = new Map(); // token -> account key (in-memory only; clients re-login after a server restart)
 const CAREER_FILE = process.env.CAREER_FILE ? new URL(process.env.CAREER_FILE, import.meta.url) : new URL('./career.json', import.meta.url);
-try { const saved = JSON.parse(readFileSync(CAREER_FILE, 'utf8')); for (const [k,v] of Object.entries(saved||{})) if (v && typeof v==='object') careerByName.set(k, {matches:v.matches||0,kills:v.kills||0,deaths:v.deaths||0,bestKills:v.bestKills||0}); } catch(e) { /* first boot: no file yet */ }
+try { const saved = JSON.parse(readFileSync(CAREER_FILE, 'utf8')); const careers = (saved && saved.careers) ? saved.careers : saved; for (const [k,v] of Object.entries(careers||{})) if (v && typeof v==='object' && ('matches' in v || 'kills' in v)) careerByName.set(k, {matches:v.matches||0,kills:v.kills||0,deaths:v.deaths||0,bestKills:v.bestKills||0}); if (saved && saved.accounts) for (const [k,v] of Object.entries(saved.accounts)) if (v && v.salt && v.hash) accountsByName.set(k, {salt:v.salt, hash:v.hash}); } catch(e) { /* first boot: no file yet */ }
 let careerSaveTimer=null;
-function scheduleCareerSave(){ if(careerSaveTimer) return; careerSaveTimer=setTimeout(()=>{ careerSaveTimer=null; try{ writeFile(CAREER_FILE, JSON.stringify(Object.fromEntries(careerByName)), ()=>{}); }catch(e){} }, 400); }
+function scheduleCareerSave(){ if(careerSaveTimer) return; careerSaveTimer=setTimeout(()=>{ careerSaveTimer=null; try{ writeFile(CAREER_FILE, JSON.stringify({careers:Object.fromEntries(careerByName), accounts:Object.fromEntries(accountsByName)}), ()=>{}); }catch(e){} }, 400); }
+function hashPw(pw, salt){ return scryptSync(String(pw), salt, 64).toString('hex'); }
+function newToken(key){ const t=randomBytes(24).toString('hex'); tokensByValue.set(t, key); return t; }
+function accountForToken(tok, key){ if(!tok) return false; const k=tokensByValue.get(String(tok)); return k===key; }
+function validName(n){ return /^[A-Za-z0-9_]{3,16}$/.test(String(n||'').trim()); }
 function careerKey(name){ return String(name||'').trim().toUpperCase().slice(0,16); }
 function careerOf(name){ const k=careerKey(name); let c=careerByName.get(k); if(!c){ c={matches:0,kills:0,deaths:0,bestKills:0}; careerByName.set(k,c);} return c; }
 function careerPub(name){ const c=careerOf(name); return {...c, level:1+Math.floor(c.kills/25)}; }
+function creditKeyOf(p){ return p && p.accountKey ? p.accountKey : p && p.name; }
 function creditKill(shooter, victim){
   if(!shooter || shooter.bot) return;
-  const c=careerOf(shooter.name); c.kills++; scheduleCareerSave(); c.bestKills=Math.max(c.bestKills, shooter.kills||0);
-  if(victim && !victim.bot){ const vc=careerOf(victim.name); vc.deaths++; scheduleCareerSave(); }
+  const c=careerOf(creditKeyOf(shooter)); c.kills++; scheduleCareerSave(); c.bestKills=Math.max(c.bestKills, shooter.kills||0);
+  if(victim && !victim.bot){ const vc=careerOf(creditKeyOf(victim)); vc.deaths++; scheduleCareerSave(); }
 }
-function creditMatch(p){ if(p && !p.bot){ careerOf(p.name).matches++; scheduleCareerSave(); } }
+function creditMatch(p){ if(p && !p.bot){ careerOf(creditKeyOf(p)).matches++; scheduleCareerSave(); } }
 const http = createServer((req, res) => {
-  if (req.url.startsWith('/career')) { const u=new URL(req.url,'http://x'); const n=u.searchParams.get('name')||''; res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({name:careerKey(n), ...careerPub(n)})); }
-  if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, service:'klunker-authoritative-v12', rooms:rooms.size, players:[...rooms.values()].reduce((a,r)=>a+r.players.size,0)})); }
-  res.writeHead(200, {'content-type':'text/plain'}); res.end('klunker.io authoritative server v12 — connect via Socket.IO client (server-simulated bots fill every room)');
+  if (req.method==='POST' && (req.url==='/register' || req.url==='/login')) {
+    let body=''; req.on('data',c=>{ body+=c; if(body.length>4096) req.destroy(); }); req.on('end',()=>{
+      const send=(code,obj)=>{ res.writeHead(code, {'content-type':'application/json'}); res.end(JSON.stringify(obj)); };
+      let d={}; try{ d=JSON.parse(body||'{}'); }catch(e){ return send(400,{ok:false,error:'bad json'}); }
+      if(!validName(d.name)) return send(400,{ok:false,error:'callsign must be 3-16 letters, numbers or _'});
+      if(!d.password || String(d.password).length<6) return send(400,{ok:false,error:'password must be at least 6 characters'});
+      const key=careerKey(d.name);
+      if(req.url==='/register'){
+        if(accountsByName.has(key)) return send(409,{ok:false,error:'that callsign already has an account — sign in instead'});
+        const salt=randomBytes(16).toString('hex'); accountsByName.set(key,{salt, hash:hashPw(d.password,salt)}); scheduleCareerSave();
+        return send(200,{ok:true, name:key, account:true, token:newToken(key), career:careerPub(key)});
+      }
+      const a=accountsByName.get(key); if(!a) return send(404,{ok:false,error:'no account for that callsign — register first'});
+      const h=Buffer.from(hashPw(d.password,a.salt),'hex'), want=Buffer.from(a.hash,'hex');
+      if(h.length!==want.length || !timingSafeEqual(h,want)) return send(401,{ok:false,error:'wrong password'});
+      return send(200,{ok:true, name:key, account:true, token:newToken(key), career:careerPub(key)});
+    }); return;
+  }
+  if (req.url.startsWith('/career')) { const u=new URL(req.url,'http://x'); const n=u.searchParams.get('name')||''; res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({name:careerKey(n), ...careerPub(n), account:accountsByName.has(careerKey(n))})); }
+  if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, service:'klunker-authoritative-v13', rooms:rooms.size, players:[...rooms.values()].reduce((a,r)=>a+r.players.size,0)})); }
+  res.writeHead(200, {'content-type':'text/plain'}); res.end('klunker.io authoritative server v13 — connect via Socket.IO client (server-simulated bots fill every room)');
 });
 const io = new Server(http, { cors: { origin: ORIGIN, methods: ['GET','POST'] }, transports: ['websocket','polling'] });
 const rooms = new Map();
@@ -57,7 +84,7 @@ function balanceTeam(r, excludeId){
   return c[0]<=c[1]?0:1;
 }
 const SKIN_KEYS=['neon','ember','violet','ghost'];
-function pub(p){ const _career = p.bot?null:careerPub(p.name); return {career:_career, id:p.id,name:p.name,bot:!!p.bot,skin:p.skin||null,team:(p.team===0||p.team===1)?p.team:null,streak:p.streak||0,class:p.classKey||'assault',maxHp:maxHpOf(p),mode:p._roomMode||undefined,x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,hp:p.hp,alive:p.alive,wi:p.wi,cr:p.cr,kills:p.kills,deaths:p.deaths}; }
+function pub(p){ const _career = p.bot?null:careerPub(p.accountKey||p.name); return {career:_career, id:p.id,name:p.name,bot:!!p.bot,skin:p.skin||null,team:(p.team===0||p.team===1)?p.team:null,streak:p.streak||0,class:p.classKey||'assault',maxHp:maxHpOf(p),mode:p._roomMode||undefined,x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,hp:p.hp,alive:p.alive,wi:p.wi,cr:p.cr,kills:p.kills,deaths:p.deaths}; }
 function pickSpawn(r, self){
   let spawns = (MAPS[r.map]||MAPS.depot).spawns;
   const team = self ? self.team : null;
@@ -263,7 +290,9 @@ function stepBots(r, now, dt){
 
 io.on('connection', (socket) => {
   let myRoom = null;
-  socket.on('join', ({code='public', name='Player', map='depot', skin=null, mode=null, class:classKey=null}={}) => {
+  socket.on('join', ({code='public', name='Player', map='depot', skin=null, mode=null, class:classKey=null, token=null}={}) => {
+    const key0=careerKey(name); const isAcct=accountsByName.has(key0);
+    if(isAcct && !accountForToken(token,key0)){ socket.emit('authError',{error:'That callsign has a password account. Sign in with its password to play as it.'}); return; }
     code = String(code).toUpperCase().slice(0,16); myRoom = code;
     const r = room(code);
     if (map==='lockdown'||map==='depot'||map==='docks'||map==='foundry'||map==='skyline') r.map = map;
@@ -273,8 +302,8 @@ io.on('connection', (socket) => {
       const team = r.mode==='teams' ? balanceTeam(r, null) : null;
       const sp = pickSpawn(r, {team});
       const ck=classKeyOf(classKey);
-      creditMatch({name:String(name), bot:false}); r.players.set(socket.id, {id:socket.id, name:String(name).slice(0,16), x:sp.x, y:sp.y, z:sp.z, yaw:Math.PI, pitch:0, hp:CLASSES[ck].hp, alive:true, wi:CLASSES[ck].weapon, classKey:ck, lastHurtAt:0, cr:false, kills:0, deaths:0, lastShot:0, lastInput:Date.now(), respawnAt:0, team, streak:0, skin:SKIN_KEYS.includes(skin)?skin:'neon'});
-    } else { prev.name = String(name).slice(0,16); if(SKIN_KEYS.includes(skin)) prev.skin=skin; if(CLASSES[classKey]){ prev.classKey=classKey; prev.wi=CLASSES[classKey].weapon; prev.hp=Math.min(maxHpOf(prev), Math.max(prev.hp, CLASSES[classKey].hp)); } if(r.mode==='teams' && prev.team==null) prev.team=balanceTeam(r, prev.id); if(r.mode==='ffa') prev.team=null; }
+      creditMatch({name:String(name), bot:false, accountKey:isAcct?key0:null}); r.players.set(socket.id, {id:socket.id, accountKey:isAcct?key0:null, name:String(name).slice(0,16), x:sp.x, y:sp.y, z:sp.z, yaw:Math.PI, pitch:0, hp:CLASSES[ck].hp, alive:true, wi:CLASSES[ck].weapon, classKey:ck, lastHurtAt:0, cr:false, kills:0, deaths:0, lastShot:0, lastInput:Date.now(), respawnAt:0, team, streak:0, skin:SKIN_KEYS.includes(skin)?skin:'neon'});
+    } else { prev.name = String(name).slice(0,16); prev.accountKey=isAcct?key0:prev.accountKey; if(SKIN_KEYS.includes(skin)) prev.skin=skin; if(CLASSES[classKey]){ prev.classKey=classKey; prev.wi=CLASSES[classKey].weapon; prev.hp=Math.min(maxHpOf(prev), Math.max(prev.hp, CLASSES[classKey].hp)); } if(r.mode==='teams' && prev.team==null) prev.team=balanceTeam(r, prev.id); if(r.mode==='ffa') prev.team=null; }
     ensureBots(r);
     socket.join(code);
     io.to(code).emit('roster', [...r.players.values()].map(p=>({...pub(p), mode:r.mode, _roomMode:r.mode})));
@@ -333,4 +362,4 @@ setInterval(() => {
   }
 }, 50);
 
-http.listen(PORT, () => console.log(`klunker authoritative server v12 on :${PORT} (CORS ${ORIGIN})`));
+http.listen(PORT, () => console.log(`klunker authoritative server v13 on :${PORT} (CORS ${ORIGIN})`));
