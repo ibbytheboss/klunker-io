@@ -117,8 +117,7 @@ kbd{background:#1e2a4d;border:1px solid #41538a;border-bottom-width:3px;border-r
 </div>
 <div style="margin-top:14px;font-size:12px;color:#7e93d8">Desktop + mouse recommended. Share the room code with a friend — first player hosts, everyone else sees live positions &amp; shots.</div>
 </div></div>
-<script src="./vendor/peer.min.js"></script>
-<script src="./vendor/socket.io.min.js"></script>
+<!-- v18: peer/socket.io lazy-load on host/join so first play is not blocked by 143KB of room libraries -->
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <script type="module" src="./app.js"></script>
 </body></html>
