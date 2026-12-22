@@ -1,4 +1,4 @@
-// klunker.io authoritative server v27: the SERVER decides hits and simulates bots.
+// klunker.io authoritative server v28: the SERVER decides hits and simulates bots.
 // Client sends only: inputs (move/yaw/pitch/weapon/crouch) and shot rays (origin+dir+weapon+map).
 // Server raycasts the ray against the exported map AABBs and victim spheres (head/body),
 // applies server-owned HP/damage, rate-limits per weapon, clamps speed (anti-teleport),
@@ -107,8 +107,8 @@ const http = createServer((req, res) => {
     }); return;
   }
   if (req.url.startsWith('/career')) { const u=new URL(req.url,'http://x'); const n=u.searchParams.get('name')||''; res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({name:careerKey(n), ...careerPub(n), account:accountsByName.has(careerKey(n))})); }
-  if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, service:'klunker-authoritative-v27', durable:durableStore, durableLoaded, rooms:rooms.size, players:[...rooms.values()].reduce((a,r)=>a+r.players.size,0)})); }
-  res.writeHead(200, {'content-type':'text/plain'}); res.end('klunker.io authoritative server v27 — connect via Socket.IO client (server-simulated bots fill every room)');
+  if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, service:'klunker-authoritative-v28', durable:durableStore, durableLoaded, rooms:rooms.size, players:[...rooms.values()].reduce((a,r)=>a+r.players.size,0)})); }
+  res.writeHead(200, {'content-type':'text/plain'}); res.end('klunker.io authoritative server v28 — connect via Socket.IO client (server-simulated bots fill every room)');
 });
 const io = new Server(http, { cors: { origin: ORIGIN, methods: ['GET','POST'] }, transports: ['websocket','polling'] });
 const rooms = new Map();
@@ -400,7 +400,7 @@ io.on('connection', (socket) => {
     if(isAcct && !accountForToken(token,key0)){ socket.emit('authError',{error:'That callsign has a password account. Sign in with its password to play as it.'}); return; }
     code = String(code).toUpperCase().slice(0,16); myRoom = code;
     const r = room(code);
-    if (map==='lockdown'||map==='depot'||map==='docks'||map==='foundry'||map==='skyline'||map==='crossroads'||map==='harbor'||map==='mesa'||map==='vault') r.map = map;
+    if (map==='lockdown'||map==='depot'||map==='docks'||map==='foundry'||map==='skyline'||map==='crossroads'||map==='harbor'||map==='mesa'||map==='vault'||map==='rooftop') r.map = map;
     if (mode==='teams'||mode==='ffa'||mode==='domination') r.mode = mode;
     const prev = r.players.get(socket.id);
     if (!prev) {
@@ -427,7 +427,7 @@ io.on('connection', (socket) => {
   });
   socket.on('shot', (msg={}) => {
     if(!myRoom) return; const r = rooms.get(myRoom); const shooter = r?.players.get(socket.id); if(!shooter || !shooter.alive) return;
-    if (msg.map==='lockdown'||msg.map==='depot'||msg.map==='docks'||msg.map==='foundry'||msg.map==='skyline'||msg.map==='crossroads'||msg.map==='harbor'||msg.map==='mesa'||msg.map==='vault') r.map = msg.map;
+    if (msg.map==='lockdown'||msg.map==='depot'||msg.map==='docks'||msg.map==='foundry'||msg.map==='skyline'||msg.map==='crossroads'||msg.map==='harbor'||msg.map==='mesa'||msg.map==='vault'||msg.map==='rooftop') r.map = msg.map;
     if (msg.mode==='teams'||msg.mode==='ffa'||msg.mode==='domination') r.mode = msg.mode;
     const wi = [0,1,2,3,4,5].includes(msg.wi)?msg.wi:shooter.wi; const W = WEAPONS[wi];
     const now = Date.now();
@@ -468,4 +468,4 @@ setInterval(() => {
   }
 }, 50);
 
-http.listen(PORT, () => console.log(`klunker authoritative server v27 on :${PORT} (CORS ${ORIGIN})`));
+http.listen(PORT, () => console.log(`klunker authoritative server v28 on :${PORT} (CORS ${ORIGIN})`));
