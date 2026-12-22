@@ -1,4 +1,4 @@
-// klunker.io authoritative server v26: the SERVER decides hits and simulates bots.
+// klunker.io authoritative server v27: the SERVER decides hits and simulates bots.
 // Client sends only: inputs (move/yaw/pitch/weapon/crouch) and shot rays (origin+dir+weapon+map).
 // Server raycasts the ray against the exported map AABBs and victim spheres (head/body),
 // applies server-owned HP/damage, rate-limits per weapon, clamps speed (anti-teleport),
@@ -107,13 +107,67 @@ const http = createServer((req, res) => {
     }); return;
   }
   if (req.url.startsWith('/career')) { const u=new URL(req.url,'http://x'); const n=u.searchParams.get('name')||''; res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({name:careerKey(n), ...careerPub(n), account:accountsByName.has(careerKey(n))})); }
-  if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, service:'klunker-authoritative-v26', durable:durableStore, durableLoaded, rooms:rooms.size, players:[...rooms.values()].reduce((a,r)=>a+r.players.size,0)})); }
-  res.writeHead(200, {'content-type':'text/plain'}); res.end('klunker.io authoritative server v26 — connect via Socket.IO client (server-simulated bots fill every room)');
+  if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, service:'klunker-authoritative-v27', durable:durableStore, durableLoaded, rooms:rooms.size, players:[...rooms.values()].reduce((a,r)=>a+r.players.size,0)})); }
+  res.writeHead(200, {'content-type':'text/plain'}); res.end('klunker.io authoritative server v27 — connect via Socket.IO client (server-simulated bots fill every room)');
 });
 const io = new Server(http, { cors: { origin: ORIGIN, methods: ['GET','POST'] }, transports: ['websocket','polling'] });
 const rooms = new Map();
-function room(code){ if(!rooms.has(code)) rooms.set(code,{players:new Map(),startedAt:Date.now(),map:'depot',mode:'ffa',code}); return rooms.get(code); }
+function room(code){ if(!rooms.has(code)) rooms.set(code,{players:new Map(),startedAt:Date.now(),map:'depot',mode:'ffa',code,dom:null}); return rooms.get(code); }
 function isEnemySrv(r,a,b){ if(!a||!b||a===b) return false; if(r.mode==='teams' && a.team!=null && b.team!=null) return a.team!==b.team; return true; }
+
+// ---------- Domination (v27): 3 server-scored zones, bots capture via waypoints ----------
+const DOM_RADIUS = 6, DOM_WIN = 100, DOM_CAPTURE_SEC = 1.5;
+function dominationZones(mapKey){
+  const m = MAPS[mapKey] || MAPS.depot; const wps = m.waypoints || [];
+  if(!wps.length) return [{id:'A',x:-18,y:0,z:0},{id:'B',x:0,y:0,z:0},{id:'C',x:18,y:0,z:0}];
+  const pts = [...wps.map(p=>[p[0],p[1]]), ...(m.spawns||[]).map(s=>[s[0],s[2]])];
+  const xs = pts.map(p=>p[0]), zs = pts.map(p=>p[1]);
+  const minx=Math.min(...xs), maxx=Math.max(...xs), minz=Math.min(...zs), maxz=Math.max(...zs);
+  const midz=(minz+maxz)/2;
+  const desired = [['A',minx+0.25*(maxx-minx),midz],['B',(minx+maxx)/2,midz],['C',minx+0.75*(maxx-minx),midz]];
+  return desired.map(([id,dx,dz])=>{
+    let best=wps[0], bd=1e18;
+    for(const w of wps){ const d=Math.hypot(w[0]-dx,w[1]-dz); if(d<bd){bd=d;best=w;} }
+    return {id, x:best[0], y:0, z:best[1]};
+  });
+}
+function ensureDom(r){
+  if(r.mode!=='domination') return null;
+  if(!r.dom || r.dom.map!==r.map) r.dom = {map:r.map, zones:dominationZones(r.map).map(z=>({...z, owner:null, capId:null, capProg:0})), scores:{}, winner:null};
+  return r.dom;
+}
+function domPayload(r){
+  const d = ensureDom(r); if(!d) return null;
+  return {mode:'domination', map:d.map, radius:DOM_RADIUS, win:DOM_WIN, winner:d.winner,
+    zones:d.zones.map(z=>({id:z.id,x:z.x,y:z.y,z:z.z,owner:z.owner,ownerName:z.owner&&r.players.get(z.owner)?r.players.get(z.owner).name:null,capId:z.capId,capProg:+z.capProg.toFixed(2)})),
+    scores:Object.fromEntries(Object.entries(d.scores).map(([k,v])=>[k,+v.toFixed(1)]))};
+}
+function domLeader(cands){
+  // cands: alive players inside radius with .d distance. Nearest wins unless an opponent is within 2m (contested).
+  if(!cands.length) return null;
+  const s=[...cands].sort((a,b)=>a.d-b.d);
+  if(s.length>1 && s[1].id!==s[0].id && (s[1].d - s[0].d) < 2) return null;
+  return s[0];
+}
+function tickDomination(r, now, dt){
+  const d = ensureDom(r); if(!d || d.winner) return;
+  for(const z of d.zones){
+    const cands=[];
+    for(const p of r.players.values()){ if(!p.alive) continue; const dist=Math.hypot(p.x-z.x, p.z-z.z); if(dist<=DOM_RADIUS) cands.push({id:p.id, d:dist}); }
+    const lead = domLeader(cands);
+    if(!lead){ z.capId=null; z.capProg=0; }
+    else if(z.owner===lead.id){ z.capId=null; z.capProg=0; }
+    else {
+      if(z.capId===lead.id) z.capProg += dt/DOM_CAPTURE_SEC; else { z.capId=lead.id; z.capProg = dt/DOM_CAPTURE_SEC; }
+      if(z.capProg>=1){ z.owner=lead.id; z.capId=null; z.capProg=0; }
+    }
+    if(z.owner && r.players.has(z.owner)){
+      d.scores[z.owner]=(d.scores[z.owner]||0)+dt*1; // 1 pt/sec per owned zone
+      if(d.scores[z.owner]>=DOM_WIN && !d.winner){ d.winner=z.owner; const wp=r.players.get(z.owner); io.to(r.code).emit('dom', domPayload(r)); io.to(r.code).emit('chat', {from:'SERVER', text:`Domination: ${wp?wp.name:z.owner} reached ${DOM_WIN} and wins`}); }
+    }
+  }
+}
+
 function balanceTeam(r, excludeId){
   const c=[0,0]; for(const p of r.players.values()){ if(p.id===excludeId) continue; if(p.team===0)c[0]++; else if(p.team===1)c[1]++; }
   return c[0]<=c[1]?0:1;
@@ -297,7 +351,23 @@ function stepBots(r, now, dt){
       }
     } else {
       bot.cr=false;
-      if (!bot.wp || now>bot.wpDeadline || Math.hypot(bot.wp.x-bot.x, bot.wp.z-bot.z)<2){
+      if(r.mode==='domination'){
+        const d = ensureDom(r);
+        const needZone = !bot.wp || now>=(bot.domRetargetAt||0) || Math.hypot(bot.wp.x-bot.x, bot.wp.z-bot.z)<2;
+        if(needZone && d){
+          // path to a zone via its nearest waypoint (zones are snapped to waypoints), retarget every few seconds
+          let best=null, bd=1e18;
+          for(const z of d.zones){ if(z.owner===bot.id) continue; const dist=Math.hypot(z.x-bot.x,z.z-bot.z); if(dist<bd){bd=dist;best=z;} }
+          if(!best) best=d.zones[0];
+          let bw=wps.length?wps[0]:[best.x,best.z], bwd=1e18;
+          for(const w of wps){ const wd=Math.hypot(w[0]-best.x, w[1]-best.z); if(wd<bwd){bwd=wd;bw=w;} }
+          bot.domZoneId=best.id;
+          bot.wp = {x:bw[0]+(Math.random()*2-1), z:bw[1]+(Math.random()*2-1)};
+          bot.domRetargetAt = now + 3000 + Math.random()*2000;
+          bot.wpDeadline = now + 4000 + Math.random()*3000;
+          bot.stuckSince = now; bot.lastX=bot.x; bot.lastZ=bot.z;
+        }
+      } else if (!bot.wp || now>bot.wpDeadline || Math.hypot(bot.wp.x-bot.x, bot.wp.z-bot.z)<2){
         const w = wps.length? wps[Math.floor(Math.random()*wps.length)] : [0,0];
         bot.wp = {x:w[0]+(Math.random()*6-3), z:w[1]+(Math.random()*6-3)};
         bot.wpDeadline = now + 8000 + Math.random()*6000;
@@ -331,17 +401,17 @@ io.on('connection', (socket) => {
     code = String(code).toUpperCase().slice(0,16); myRoom = code;
     const r = room(code);
     if (map==='lockdown'||map==='depot'||map==='docks'||map==='foundry'||map==='skyline'||map==='crossroads'||map==='harbor'||map==='mesa'||map==='vault') r.map = map;
-    if (mode==='teams'||mode==='ffa') r.mode = mode;
+    if (mode==='teams'||mode==='ffa'||mode==='domination') r.mode = mode;
     const prev = r.players.get(socket.id);
     if (!prev) {
       const team = r.mode==='teams' ? balanceTeam(r, null) : null;
       const sp = pickSpawn(r, {team});
       const ck=classKeyOf(classKey);
       creditMatch({name:String(name), bot:false, accountKey:isAcct?key0:null}); r.players.set(socket.id, {id:socket.id, accountKey:isAcct?key0:null, name:String(name).slice(0,16), x:sp.x, y:sp.y, z:sp.z, yaw:Math.PI, pitch:0, hp:CLASSES[ck].hp, alive:true, wi:CLASSES[ck].weapon, classKey:ck, lastHurtAt:0, cr:false, kills:0, deaths:0, lastShot:0, lastInput:Date.now(), respawnAt:0, team, streak:0, skin:SKIN_KEYS.includes(skin)?skin:'neon'});
-    } else { prev.name = String(name).slice(0,16); prev.accountKey=isAcct?key0:prev.accountKey; if(SKIN_KEYS.includes(skin)) prev.skin=skin; if(CLASSES[classKey]){ prev.classKey=classKey; prev.wi=CLASSES[classKey].weapon; prev.hp=Math.min(maxHpOf(prev), Math.max(prev.hp, CLASSES[classKey].hp)); } if(r.mode==='teams' && prev.team==null) prev.team=balanceTeam(r, prev.id); if(r.mode==='ffa') prev.team=null; }
+    } else { prev.name = String(name).slice(0,16); prev.accountKey=isAcct?key0:prev.accountKey; if(SKIN_KEYS.includes(skin)) prev.skin=skin; if(CLASSES[classKey]){ prev.classKey=classKey; prev.wi=CLASSES[classKey].weapon; prev.hp=Math.min(maxHpOf(prev), Math.max(prev.hp, CLASSES[classKey].hp)); } if(r.mode==='teams' && prev.team==null) prev.team=balanceTeam(r, prev.id); if(r.mode==='ffa'||r.mode==='domination') prev.team=null; }
     ensureBots(r);
     socket.join(code);
-    io.to(code).emit('roster', [...r.players.values()].map(p=>({...pub(p), mode:r.mode, _roomMode:r.mode})));
+    io.to(code).emit('roster', [...r.players.values()].map(p=>({...pub(p), mode:r.mode, _roomMode:r.mode})), domPayload(r));
   });
   socket.on('input', (s={}) => {
     if(!myRoom) return; const r = rooms.get(myRoom); const p = r?.players.get(socket.id); if(!p || !p.alive) return;
@@ -358,7 +428,7 @@ io.on('connection', (socket) => {
   socket.on('shot', (msg={}) => {
     if(!myRoom) return; const r = rooms.get(myRoom); const shooter = r?.players.get(socket.id); if(!shooter || !shooter.alive) return;
     if (msg.map==='lockdown'||msg.map==='depot'||msg.map==='docks'||msg.map==='foundry'||msg.map==='skyline'||msg.map==='crossroads'||msg.map==='harbor'||msg.map==='mesa'||msg.map==='vault') r.map = msg.map;
-    if (msg.mode==='teams'||msg.mode==='ffa') r.mode = msg.mode;
+    if (msg.mode==='teams'||msg.mode==='ffa'||msg.mode==='domination') r.mode = msg.mode;
     const wi = [0,1,2,3,4,5].includes(msg.wi)?msg.wi:shooter.wi; const W = WEAPONS[wi];
     const now = Date.now();
     if (now - shooter.lastShot < W.interval*0.8) return; // rate limit: silent drop, no hitResult
@@ -382,7 +452,7 @@ io.on('connection', (socket) => {
     socket.emit('hitResult', result);
   });
   socket.on('disconnect', () => {
-    if(myRoom && rooms.has(myRoom)){ const r=rooms.get(myRoom); r.players.delete(socket.id); const humans=[...r.players.values()].filter(p=>!p.bot).length; if(!humans){ rooms.delete(myRoom); } else { ensureBots(r); io.to(myRoom).emit('roster', [...r.players.values()].map(p=>({...pub(p), mode:r.mode, _roomMode:r.mode}))); } }
+    if(myRoom && rooms.has(myRoom)){ const r=rooms.get(myRoom); if(r.dom){ for(const z of r.dom.zones){ if(z.owner===socket.id){z.owner=null;z.capId=null;z.capProg=0;} } delete r.dom.scores[socket.id]; } r.players.delete(socket.id); const humans=[...r.players.values()].filter(p=>!p.bot).length; if(!humans){ rooms.delete(myRoom); } else { ensureBots(r); io.to(myRoom).emit('roster', [...r.players.values()].map(p=>({...pub(p), mode:r.mode, _roomMode:r.mode})), domPayload(r)); } }
   });
 });
 setInterval(() => {
@@ -393,8 +463,9 @@ setInterval(() => {
       if(p.alive && p.hp<maxHpOf(p) && now-(p.lastHurtAt||0)>4000) p.hp=Math.min(maxHpOf(p), p.hp+18*0.05);
     }
     stepBots(r, now, 0.05);
-    io.to(code).emit('snap', [...r.players.values()].map(p=>({...pub(p), mode:r.mode, _roomMode:r.mode})));
+    if(r.mode==='domination') tickDomination(r, now, 0.05);
+    io.to(code).emit('snap', [...r.players.values()].map(p=>({...pub(p), mode:r.mode, _roomMode:r.mode})), domPayload(r));
   }
 }, 50);
 
-http.listen(PORT, () => console.log(`klunker authoritative server v26 on :${PORT} (CORS ${ORIGIN})`));
+http.listen(PORT, () => console.log(`klunker authoritative server v27 on :${PORT} (CORS ${ORIGIN})`));
