@@ -9,7 +9,7 @@ Overrides: `?auto=1` attract demo, `?selftest=1` deterministic checks (prints SE
 ## What's in it
 - Custom engine layer in `app.js`: instanced map (one draw call per material), pooled tracers/particles/muzzle flash, procedural canvas textures (no asset downloads), one shadow sun, ACES tone mapping + fog, adaptive pixel ratio, procedural WebAudio gunfire (no audio assets), distant skyline + clouds backdrop.
 - Movement: Quake-style friction/acceleration, bunny-hop momentum, crouch-slide boosts, coyote time + jump buffering.
-- Guns: Rifle auto, SMG rapid, Sniper scoped (right-click), Shotgun pump with 8 server-decided pellets (key 4). Modes: Free for all, or Teams 4v4 (RED vs BLUE, no friendly fire) with killstreak announcements. Recoil, tracers, hitmarkers, killfeed, reload animation.
+- Guns: Rifle auto, SMG rapid, Sniper scoped (right-click), Shotgun pump with 8 server-decided pellets (key 4). Modes: Free for all, or Teams 4v4 (RED vs BLUE, no friendly fire) with killstreak announcements. Classes: Assault (100 HP rifle), Scout (85 HP SMG, fastest), Marksman (90 HP sniper), Brute (140 HP shotgun, slowest) with health regen after 4s out of combat. Recoil, tracers, hitmarkers, killfeed, reload animation.
 - 7 bots running the same controller (waypoints, LOS, reaction-delayed aim). Arena never empty.
 - Multiplayer now: hosted authoritative rooms by default (Create room -> share KL-#### code -> Join room) on `klunker-server.onrender.com`. Bots fill every room locally.
 - Authoritative server in `server/` (Node + Socket.IO, 20Hz snapshots, clamped inputs, /health, Dockerfile + fly.toml for Fly.io).
@@ -54,3 +54,10 @@ Stack: Three.js 0.160 minified (670,681 bytes, vendor/three.module.min.js) + Pee
 - Fourth map Foundry: furnace halls flanking a clear central lane, corner furnace stacks, side container rows and offset low cover. `server/maps.json` carries its 67 colliders, 10 spawns and 15 waypoints dumped from the running client, so server raycasts, collisions and bot routes match the playable map.
 - Killstreaks: consecutive kills announce DOUBLE KILL, TRIPLE KILL, QUAD KILL, RAMPAGE, UNSTOPPABLE and GODLIKE in the feed, with a centre-screen banner and sound for your own streaks. The server tracks each player's streak, resets it on death/respawn, and returns it in hit results so authoritative play announces identically.
 - Server now reports `klunker-authoritative-v7` on /health.
+
+## v8 (Dec 21, classes iteration)
+- Four classes in the lobby CLASS picker: Assault, Scout, Marksman, Brute. Each sets max HP (100/85/90/140), movement speed multiplier (1.0/1.15/0.95/0.85) and starting weapon (rifle/SMG/sniper/shotgun). You can still switch weapons 1-4 in match; class is your spawn loadout and body.
+- The authoritative server enforces class: it sets HP and weapon on join, uses per-class max HP on respawn, scales its anti-teleport input clamp by class speed, scales server bot speed, and includes class/maxHp in roster and snapshots. Bots cycle through all four classes.
+- Health regen: after 4 seconds without taking damage, HP regenerates at 18/s up to the class maximum, on the client controller and in the server tick.
+- Graphics direction (owner decision, Dec 21): keep the custom engine layer on vendored Three.js rather than replacing it with a from-scratch renderer, as the best result per effort for FPS and feel.
+- Server now reports `klunker-authoritative-v8` on /health.
