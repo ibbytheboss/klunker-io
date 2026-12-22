@@ -26,7 +26,7 @@ const CLASS_KEYS = Object.keys(CLASSES);
 function classKeyOf(k){ return CLASSES[k]?k:'assault'; }
 function maxHpOf(p){ return (p && CLASSES[p.classKey]) ? CLASSES[p.classKey].hp : 100; }
 const http = createServer((req, res) => {
-  if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, service:'klunker-authoritative-v8', rooms:rooms.size, players:[...rooms.values()].reduce((a,r)=>a+r.players.size,0)})); }
+  if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, service:'klunker-authoritative-v9', rooms:rooms.size, players:[...rooms.values()].reduce((a,r)=>a+r.players.size,0)})); }
   res.writeHead(200, {'content-type':'text/plain'}); res.end('klunker.io authoritative server v8 — connect via Socket.IO client (server-simulated bots fill every room)');
 });
 const io = new Server(http, { cors: { origin: ORIGIN, methods: ['GET','POST'] }, transports: ['websocket','polling'] });
@@ -247,7 +247,7 @@ io.on('connection', (socket) => {
   socket.on('join', ({code='public', name='Player', map='depot', skin=null, mode=null, class:classKey=null}={}) => {
     code = String(code).toUpperCase().slice(0,16); myRoom = code;
     const r = room(code);
-    if (map==='lockdown'||map==='depot'||map==='docks'||map==='foundry') r.map = map;
+    if (map==='lockdown'||map==='depot'||map==='docks'||map==='foundry'||map==='skyline') r.map = map;
     if (mode==='teams'||mode==='ffa') r.mode = mode;
     const prev = r.players.get(socket.id);
     if (!prev) {
@@ -274,7 +274,7 @@ io.on('connection', (socket) => {
   });
   socket.on('shot', (msg={}) => {
     if(!myRoom) return; const r = rooms.get(myRoom); const shooter = r?.players.get(socket.id); if(!shooter || !shooter.alive) return;
-    if (msg.map==='lockdown'||msg.map==='depot'||msg.map==='docks'||msg.map==='foundry') r.map = msg.map;
+    if (msg.map==='lockdown'||msg.map==='depot'||msg.map==='docks'||msg.map==='foundry'||msg.map==='skyline') r.map = msg.map;
     if (msg.mode==='teams'||msg.mode==='ffa') r.mode = msg.mode;
     const wi = [0,1,2,3].includes(msg.wi)?msg.wi:shooter.wi; const W = WEAPONS[wi];
     const now = Date.now();
