@@ -101,3 +101,6 @@ Stack: Three.js 0.160 minified (670,681 bytes, vendor/three.module.min.js) + Pee
 
 ## v16 (Dec 21, durable load fix)
 - Fixed a boot race found by a public redeploy test: v14/v15 loaded MantleDB fire-and-forget after listening, so an early login could miss accounts and an early save could overwrite the durable store with empty local state. v16 awaits the MantleDB load (8s timeout) before `listen`, and never writes to MantleDB until that load has finished. Proved locally and publicly: an account registered before a Render redeploy signs in again after it.
+
+## v17 (Dec 21, durable overwrite guard)
+- If the boot-time MantleDB load fails or times out, `durableLoaded` now stays false: local career.json still saves, but nothing writes to MantleDB until a successful load merges the durable state (boot load retries 3x before listening, and is retried in the background after 5s (then stores are rewritten)). This closes the residual edge where a failed load followed by a save could overwrite newer durable data with stale local state.
