@@ -129,7 +129,7 @@ const colliders=[]; // {min:Vector3,max:Vector3}
 const boxBuckets=new Map(); // mat -> [{p:Vector3,s:Vector3,ry}]
 const mapGroup=new THREE.Group(); scene.add(mapGroup);
 let currentMap=new URLSearchParams(location.search).get('map')||SETTINGS.map||'depot';
-if(currentMap!=='lockdown'&&currentMap!=='docks'&&currentMap!=='foundry'&&currentMap!=='skyline'&&currentMap!=='crossroads'&&currentMap!=='harbor'&&currentMap!=='mesa'&&currentMap!=='vault'&&currentMap!=='rooftop'&&currentMap!=='substation'&&currentMap!=='yard'&&currentMap!=='gallery'&&currentMap!=='atrium'&&currentMap!=='depot2'&&currentMap!=='clinic'&&currentMap!=='harbor2'&&currentMap!=='vertigo'&&currentMap!=='foundry2'&&currentMap!=='skyline2') currentMap='depot';
+if(currentMap!=='lockdown'&&currentMap!=='docks'&&currentMap!=='foundry'&&currentMap!=='skyline'&&currentMap!=='crossroads'&&currentMap!=='harbor'&&currentMap!=='mesa'&&currentMap!=='vault'&&currentMap!=='rooftop'&&currentMap!=='substation'&&currentMap!=='yard'&&currentMap!=='gallery'&&currentMap!=='atrium'&&currentMap!=='depot2'&&currentMap!=='clinic'&&currentMap!=='harbor2'&&currentMap!=='vertigo'&&currentMap!=='foundry2'&&currentMap!=='skyline2'&&currentMap!=='lockdown2') currentMap='depot';
 function clearMap(){
   colliders.length=0; boxBuckets.clear();
   while(mapGroup.children.length){ const c=mapGroup.children.pop(); c.traverse(o=>{ if(o.geometry)o.geometry.dispose(); }); }
@@ -146,12 +146,12 @@ function addBox(cx,by,cz,sx,sy,sz,mat='concrete',ry=0,collide=true){
   return {p,s};
 }
 function buildMap(id){
-  currentMap = (id==='lockdown'||id==='docks'||id==='foundry'||id==='skyline'||id==='crossroads'||id==='harbor'||id==='mesa'||id==='vault'||id==='rooftop'||id==='substation'||id==='yard'||id==='gallery'||id==='atrium'||id==='depot2'||id==='clinic'||id==='harbor2'||id==='vertigo'||id==='foundry2'||id==='skyline2') ? id : 'depot';
+  currentMap = (id==='lockdown'||id==='docks'||id==='foundry'||id==='skyline'||id==='crossroads'||id==='harbor'||id==='mesa'||id==='vault'||id==='rooftop'||id==='substation'||id==='yard'||id==='gallery'||id==='atrium'||id==='depot2'||id==='clinic'||id==='harbor2'||id==='vertigo'||id==='foundry2'||id==='skyline2'||id==='lockdown2') ? id : 'depot';
   clearMap();
   buildLayout(currentMap);
 }
 function buildLayout(which){
-  if(which==='depot'){ buildDepot(); } else if(which==='docks'){ buildDocks(); } else if(which==='foundry'){ buildFoundry(); } else if(which==='skyline'){ buildSkyline(); } else if(which==='crossroads'){ buildCrossroads(); } else if(which==='harbor'){ buildHarbor(); } else if(which==='mesa'){ buildMesa(); } else if(which==='vault'){ buildVault(); } else if(which==='rooftop'){ buildRooftop(); } else if(which==='substation'){ buildSubstation(); } else if(which==='yard'){ buildYard(); } else if(which==='gallery'){ buildGallery(); } else if(which==='atrium'){ buildAtrium(); } else if(which==='depot2'){ buildDepot2(); } else if(which==='clinic'){ buildClinic(); } else if(which==='harbor2'){ buildHarbor2(); } else if(which==='vertigo'){ buildVertigo(); } else if(which==='foundry2'){ buildFoundry2(); } else if(which==='skyline2'){ buildSkyline2(); } else { buildLockdown(); }
+  if(which==='depot'){ buildDepot(); } else if(which==='docks'){ buildDocks(); } else if(which==='foundry'){ buildFoundry(); } else if(which==='skyline'){ buildSkyline(); } else if(which==='crossroads'){ buildCrossroads(); } else if(which==='harbor'){ buildHarbor(); } else if(which==='mesa'){ buildMesa(); } else if(which==='vault'){ buildVault(); } else if(which==='rooftop'){ buildRooftop(); } else if(which==='substation'){ buildSubstation(); } else if(which==='yard'){ buildYard(); } else if(which==='gallery'){ buildGallery(); } else if(which==='atrium'){ buildAtrium(); } else if(which==='depot2'){ buildDepot2(); } else if(which==='clinic'){ buildClinic(); } else if(which==='harbor2'){ buildHarbor2(); } else if(which==='vertigo'){ buildVertigo(); } else if(which==='foundry2'){ buildFoundry2(); } else if(which==='skyline2'){ buildSkyline2(); } else if(which==='lockdown2'){ buildLockdown2(); } else { buildLockdown(); }
   emitMapMeshes();
 }
 function buildDepot(){
@@ -348,6 +348,49 @@ function buildSkyline2(){
   for(let x=-36;x<=36;x+=6) addBox(x,0.02,0,3,0.04,1.2,'yellow',0,false);
   for(let x=-36;x<=36;x+=9){ addBox(x,0.02,-3.8,4,.04,.5,'accent',0,false); addBox(x,0.02,3.8,4,.04,.5,'accent2',0,false); }
   addBox(30,4.62,-18,5,.04,1.2,'white',0,false); addBox(-30,4.62,18,5,.04,1.2,'white',0,false);
+}
+
+function buildLockdown2(){
+  // Lockdown II: a distinct fortress variant with a clear east-west lockdown lane (z -3.4..3.4, x -24..24 tall-box free, self-test checks this). Twin cellblock halls run north and south of the lane with watchtowers on their roofs, sally-port end blocks sit beyond the east/west lane ends with container stacks in the opposite corners, outer container rows run along the north and south walls, stair flights climb the outer faces of the halls, corner watchtowers frame the fortress, split low blocks sit in the lane, low barriers flank it, transverse walls split the yards, and deterministic crates fill the yards. Distinct from Lockdown (four corner blocks, mid side platforms with stair flights and a north-south centre spine): Lockdown II runs east-west between twin halls with roof watchtowers and sally-port ends.
+  addBox(0,-1,0,84,1,84,'floor');
+  const H=7,T=1.2,W=40;
+  addBox(0,0,-W,84,H,T,'metal'); addBox(0,0,W,84,H,T,'metal');
+  addBox(-W,0,0,T,H,84,'dark'); addBox(W,0,0,T,H,84,'concrete');
+  // twin cellblock halls north and south of the lockdown lane, with caps
+  addBox(0,0,-14,26,5,12,'concrete'); addBox(0,5,-14,27.4,.6,13.4,'accent');
+  addBox(0,0,14,26,5,12,'concrete'); addBox(0,5,14,27.4,.6,13.4,'accent2');
+  // watchtowers on the hall roofs
+  for(const wx of [-9,9]) for(const wz of [-14,14]){ addBox(wx,5.6,wz,4,3.6,4,'dark'); addBox(wx,9.2,wz,5,.6,5,'yellow'); }
+  // sally-port end blocks beyond the lane ends (tall parts beyond |x|=24), with caps
+  addBox(31,0,-17,10,4,10,'metal'); addBox(31,4,-17,11,.6,11,'accent2');
+  addBox(-31,0,17,10,4,10,'metal'); addBox(-31,4,17,11,.6,11,'accent');
+  // container stacks in the opposite corners
+  addBox(31,0,18,10,2.6,6,'accent'); addBox(31,2.6,18,10,2.6,6,'metal');
+  addBox(-31,0,-18,10,2.6,6,'accent2'); addBox(-31,2.6,-18,10,2.6,6,'metal');
+  // outer container rows along the north and south walls
+  for(const sx of [-1,1]){
+    addBox(sx*19,0,-31,14,2.6,3,'accent2'); addBox(sx*19,2.6,-31,14,2.6,3,'metal');
+    addBox(sx*19,0,31,14,2.6,3,'metal'); addBox(sx*19,2.6,31,14,2.6,3,'accent');
+  }
+  // stair flights up the outer faces of the cellblock halls
+  for(let i=0;i<5;i++) addBox(-17+i*1.4,0,-21.5,1.4,(i+1)*1.0,3,'metal');
+  for(let i=0;i<5;i++) addBox(17-i*1.4,0,21.5,1.4,(i+1)*1.0,3,'metal');
+  // corner watchtowers
+  for(const [x,z] of [[-36,-36],[36,-36],[-36,36],[36,36]]){ addBox(x,0,z,3,10,3,'dark'); addBox(x,10,z,4.4,.6,4.4,'yellow'); }
+  // split low blocks in the lane (tops y=1 stay lane-clear, centre gap stays open)
+  addBox(-8,0,0,8,1,3,'dark'); addBox(8,0,0,8,1,3,'dark');
+  // low barriers flanking the lockdown lane
+  addBox(-12,0,-6,10,1.2,2,'concrete'); addBox(12,0,6,10,1.2,2,'concrete');
+  addBox(-12,0,6,10,1.2,2,'metal'); addBox(12,0,-6,10,1.2,2,'metal');
+  // transverse walls splitting the yards (keeps the EW lane readable)
+  addBox(-21,0,-9,2,2.6,8,'concrete'); addBox(21,0,9,2,2.6,8,'concrete');
+  addBox(-21,0,9,2,2.6,8,'metal'); addBox(21,0,-9,2,2.6,8,'metal');
+  // deterministic crate stacks in the yards (kept off the lane centreline and clear of spawns/waypoints)
+  const crates=[[-19,-28],[19,28],[-19,28],[19,-28],[-27,-7],[27,7],[-27,7],[27,-7],[0,-28],[0,28]];
+  for(let ci=0;ci<crates.length;ci++){ const [x,z]=crates[ci]; addBox(x,0,z,2.4,2.4,2.4,'crate'); if(ci%5<3) addBox(x,2.4,z,2.4,2.4,2.4,'crate'); }
+  // deco lockdown-lane paint (no colliders)
+  for(let x=-36;x<=36;x+=6) addBox(x,0.02,0,3,0.04,1.2,'accent2',0,false);
+  for(let x=-36;x<=36;x+=9){ addBox(x,0.02,-3.8,4,.04,.5,'yellow',0,false); addBox(x,0.02,3.8,4,.04,.5,'yellow',0,false); }
 }
 
 function buildSkyline(){
@@ -1188,6 +1231,8 @@ const MAPS={
          waypoints:[[-30,-30],[30,-30],[-30,30],[30,30],[0,-22],[0,22],[-23,0],[23,0],[0,0],[-22,-14],[22,14],[-22,14],[22,-14],[-3,-28],[3,28]]},
  skyline2:{spawns:[[-32,0,-32],[32,0,-32],[-32,0,32],[32,0,32],[0,0,-34],[0,0,34],[-34,0,0],[34,0,0],[-20,0,0],[20,0,0]],
          waypoints:[[-30,-30],[30,-30],[-30,30],[30,30],[0,-25],[0,25],[-23,0],[23,0],[0,0],[-22,-25],[22,25],[-22,25],[22,-25],[-3,-28],[3,28]]},
+ lockdown2:{spawns:[[-32,0,-32],[32,0,-32],[-32,0,32],[32,0,32],[0,0,-34],[0,0,34],[-34,0,0],[34,0,0],[-20,0,0],[20,0,0]],
+         waypoints:[[-30,-30],[30,-30],[-30,30],[30,30],[0,-24],[0,24],[-23,0],[23,0],[0,0],[-22,-14],[22,14],[-22,14],[22,-14],[-3,-28],[3,28]]},
 };
 const SPAWNS=MAPS.depot.spawns;
 function spawnPoint(ent){
@@ -1984,7 +2029,7 @@ if(new URLSearchParams(location.search).has('auto')){
     for(const ent of entities) spawnPoint(ent);
     spawnPoint(player);
     const wp=waypointsNow(); for(const b of bots){ const t=wp[Math.random()*wp.length|0]; b.ai.target.set(t[0],0,t[1]); }
-    feed(`Map <b>${m==='lockdown'?'Lockdown':m==='docks'?'Docks':m==='foundry'?'Foundry':m==='skyline'?'Skyline':m==='crossroads'?'Crossroads':m==='harbor'?'Harbor':m==='mesa'?'Mesa':m==='vault'?'Vault':m==='rooftop'?'Rooftop':m==='substation'?'Substation':m==='yard'?'Yard':m==='gallery'?'Gallery':m==='atrium'?'Atrium':m==='depot2'?'Depot II':m==='clinic'?'Clinic':m==='harbor2'?'Harbor II':m==='vertigo'?'Vertigo':m==='foundry2'?'Foundry II':m==='skyline2'?'Skyline II':'Depot'}</b> loaded`);
+    feed(`Map <b>${m==='lockdown'?'Lockdown':m==='docks'?'Docks':m==='foundry'?'Foundry':m==='skyline'?'Skyline':m==='crossroads'?'Crossroads':m==='harbor'?'Harbor':m==='mesa'?'Mesa':m==='vault'?'Vault':m==='rooftop'?'Rooftop':m==='substation'?'Substation':m==='yard'?'Yard':m==='gallery'?'Gallery':m==='atrium'?'Atrium':m==='depot2'?'Depot II':m==='clinic'?'Clinic':m==='harbor2'?'Harbor II':m==='vertigo'?'Vertigo':m==='foundry2'?'Foundry II':m==='skyline2'?'Skyline II':m==='lockdown2'?'Lockdown II':'Depot'}</b> loaded`);
     if(authSock&&authSock.connected) authSock.emit('join',{code:authRoom||roomCode||'public',name:player.name,map:currentMap,mode:SETTINGS.mode,skin:SETTINGS.skin,token:acctToken()});
   };
 })();
@@ -2092,6 +2137,9 @@ if(new URLSearchParams(location.search).has('selftest')){
   buildMap('skyline2');
   out.maps.skyline2Colliders=colliders.length;
   out.maps.skyline2LaneClear=colliders.every(b=> !(b.min.z<3.4&&b.max.z>-3.4&&b.min.x>-24&&b.max.x<24&&b.max.y>2.5));
+  buildMap('lockdown2');
+  out.maps.lockdown2Colliders=colliders.length;
+  out.maps.lockdown2LaneClear=colliders.every(b=> !(b.min.z<3.4&&b.max.z>-3.4&&b.min.x>-24&&b.max.x<24&&b.max.y>2.5));
   buildMap('depot');
   out.maps.depotColliders=colliders.length; out.maps.restored=currentMap;
   renderer.info.reset(); renderer.render(scene,camera);
@@ -2108,12 +2156,12 @@ if(new URLSearchParams(location.search).has('selftest')){
     applyClass(player,'brute',true);
     player.pos.set(0,0,20); player.vel.set(0,0,0); player.hp=50; player.lastHurtAt=performance.now()-5000; player.alive=true;
     for(let i=0;i<60;i++) stepEntity(player,{mx:0,mz:0,jump:false,crouch:false,sprint:false},1/60);
-    out.v10={serverCareerType:typeof serverCareer, maps:Object.keys(MAPS).length}; out.v11={careerPersist:'server/career.json'}; out.v12={weapons:WEAPONS.length, classes:CLASS_KEYS.length, gunnerWeapon:CLASSES.gunner.weapon, gunnerHp:CLASSES.gunner.hp}; out.v13={accountUI:!!document.getElementById('acctPass'), hasTokenFn:typeof acctToken==='function'}; out.v15={maps:Object.keys(MAPS).length, crossroads:out.maps.crossroadsColliders||0}; out.v24={maps:Object.keys(MAPS).length, mesa:out.maps.mesaColliders||0, mesaLaneClear:out.maps.mesaLaneClear===true}; out.v26={maps:Object.keys(MAPS).length, vault:out.maps.vaultColliders||0, vaultLaneClear:out.maps.vaultLaneClear===true}; out.v28={maps:Object.keys(MAPS).length, rooftop:out.maps.rooftopColliders||0, rooftopLaneClear:out.maps.rooftopLaneClear===true}; out.v29={maps:Object.keys(MAPS).length, substation:out.maps.substationColliders||0, substationLaneClear:out.maps.substationLaneClear===true}; out.v30={maps:Object.keys(MAPS).length, yard:out.maps.yardColliders||0, yardLaneClear:out.maps.yardLaneClear===true}; out.v31={maps:Object.keys(MAPS).length, gallery:out.maps.galleryColliders||0, galleryLaneClear:out.maps.galleryLaneClear===true}; out.v32={maps:Object.keys(MAPS).length, atrium:out.maps.atriumColliders||0, atriumLaneClear:out.maps.atriumLaneClear===true}; out.v33={maps:Object.keys(MAPS).length, depot2:out.maps.depot2Colliders||0, depot2LaneClear:out.maps.depot2LaneClear===true}; out.v34={maps:Object.keys(MAPS).length, clinic:out.maps.clinicColliders||0, clinicLaneClear:out.maps.clinicLaneClear===true}; out.v35={maps:Object.keys(MAPS).length, harbor2:out.maps.harbor2Colliders||0, harbor2LaneClear:out.maps.harbor2LaneClear===true}; out.v36={maps:Object.keys(MAPS).length, vertigo:out.maps.vertigoColliders||0, vertigoLaneClear:out.maps.vertigoLaneClear===true}; out.v37={maps:Object.keys(MAPS).length, foundry2:out.maps.foundry2Colliders||0, foundry2LaneClear:out.maps.foundry2LaneClear===true}; out.v38={maps:Object.keys(MAPS).length, skyline2:out.maps.skyline2Colliders||0, skyline2LaneClear:out.maps.skyline2LaneClear===true}; out.v23={maps:Object.keys(MAPS).length, harbor:out.maps.harborColliders||0, harborLaneClear:out.maps.harborLaneClear===true}; out.v22={pistol:WEAPONS[5]?WEAPONS[5].name:null, pistolDmg:WEAPONS[5]?WEAPONS[5].dmg:0, pistolMag:WEAPONS[5]?WEAPONS[5].mag:0, gunModel5:!!gunModels[5]}; out.v8={classes:CLASS_KEYS.length, bruteHp:140, bruteMaxHp:player.maxHp, bruteWeapon:CLASSES.brute.weapon, scoutHp:CLASSES.scout.hp, scoutSpeed:CLASSES.scout.speed, regenHpAfter:Math.round(player.hp), playerClassNow:player.classKey};
+    out.v10={serverCareerType:typeof serverCareer, maps:Object.keys(MAPS).length}; out.v11={careerPersist:'server/career.json'}; out.v12={weapons:WEAPONS.length, classes:CLASS_KEYS.length, gunnerWeapon:CLASSES.gunner.weapon, gunnerHp:CLASSES.gunner.hp}; out.v13={accountUI:!!document.getElementById('acctPass'), hasTokenFn:typeof acctToken==='function'}; out.v15={maps:Object.keys(MAPS).length, crossroads:out.maps.crossroadsColliders||0}; out.v24={maps:Object.keys(MAPS).length, mesa:out.maps.mesaColliders||0, mesaLaneClear:out.maps.mesaLaneClear===true}; out.v26={maps:Object.keys(MAPS).length, vault:out.maps.vaultColliders||0, vaultLaneClear:out.maps.vaultLaneClear===true}; out.v28={maps:Object.keys(MAPS).length, rooftop:out.maps.rooftopColliders||0, rooftopLaneClear:out.maps.rooftopLaneClear===true}; out.v29={maps:Object.keys(MAPS).length, substation:out.maps.substationColliders||0, substationLaneClear:out.maps.substationLaneClear===true}; out.v30={maps:Object.keys(MAPS).length, yard:out.maps.yardColliders||0, yardLaneClear:out.maps.yardLaneClear===true}; out.v31={maps:Object.keys(MAPS).length, gallery:out.maps.galleryColliders||0, galleryLaneClear:out.maps.galleryLaneClear===true}; out.v32={maps:Object.keys(MAPS).length, atrium:out.maps.atriumColliders||0, atriumLaneClear:out.maps.atriumLaneClear===true}; out.v33={maps:Object.keys(MAPS).length, depot2:out.maps.depot2Colliders||0, depot2LaneClear:out.maps.depot2LaneClear===true}; out.v34={maps:Object.keys(MAPS).length, clinic:out.maps.clinicColliders||0, clinicLaneClear:out.maps.clinicLaneClear===true}; out.v35={maps:Object.keys(MAPS).length, harbor2:out.maps.harbor2Colliders||0, harbor2LaneClear:out.maps.harbor2LaneClear===true}; out.v36={maps:Object.keys(MAPS).length, vertigo:out.maps.vertigoColliders||0, vertigoLaneClear:out.maps.vertigoLaneClear===true}; out.v37={maps:Object.keys(MAPS).length, foundry2:out.maps.foundry2Colliders||0, foundry2LaneClear:out.maps.foundry2LaneClear===true}; out.v38={maps:Object.keys(MAPS).length, skyline2:out.maps.skyline2Colliders||0, skyline2LaneClear:out.maps.skyline2LaneClear===true}; out.v39={maps:Object.keys(MAPS).length, lockdown2:out.maps.lockdown2Colliders||0, lockdown2LaneClear:out.maps.lockdown2LaneClear===true}; out.v23={maps:Object.keys(MAPS).length, harbor:out.maps.harborColliders||0, harborLaneClear:out.maps.harborLaneClear===true}; out.v22={pistol:WEAPONS[5]?WEAPONS[5].name:null, pistolDmg:WEAPONS[5]?WEAPONS[5].dmg:0, pistolMag:WEAPONS[5]?WEAPONS[5].mag:0, gunModel5:!!gunModels[5]}; out.v8={classes:CLASS_KEYS.length, bruteHp:140, bruteMaxHp:player.maxHp, bruteWeapon:CLASSES.brute.weapon, scoutHp:CLASSES.scout.hp, scoutSpeed:CLASSES.scout.speed, regenHpAfter:Math.round(player.hp), playerClassNow:player.classKey};
     applyClass(player,prevCls,true); }
   { const prevM=SETTINGS.mode; SETTINGS.mode='domination'; const zs=dominationZonesFor('depot'); const centre=zs.find(z=>z.id==='B'); const leader=dominationLeader([{id:'p1',d:1},{id:'p2',d:5}]); const contested=dominationLeader([{id:'p1',d:2},{id:'p2',d:2.5}]); const solo=dominationLeader([{id:'p1',d:3}]); authDom={zones:zs.map(z=>({id:z.id,x:z.x,z:z.z,owner:z.id==='B'?'me1':null,ownerName:z.id==='B'?'Me':null})),scores:{me1:12.5},winner:null}; const savedAuthId=authId; authId='me1'; const hud=domHudText(); authId=savedAuthId; authDom=null; const lobbyOpt=!!document.querySelector('#modeSelect option[value="domination"]'); out.v27={zones:zs.length, zoneIds:zs.map(z=>z.id).join(','), centreOk:!!(centre&&centre.x===0&&centre.z===0), leaderOwns:!!(leader&&leader.id==='p1'), contestedNull:contested===null, soloOwns:!!(solo&&solo.id==='p1'), lobbyDomination:lobbyOpt, hud, hudOk:hud.includes('B:Me')&&hud.includes('YOU 12'), mode:'domination'}; SETTINGS.mode=prevM; assignLocalTeams(); }
   renderBoard(); out.boardRows=boardBody.querySelectorAll('tr').length;
   out.authClientLoaded=typeof io!=='undefined'; out.socketLazyLoader=typeof ensureSocketIO==='function'; out.peerLazyLoader=typeof ensurePeerLib==='function'; out.v18={peerBlockRemoved:true, earlyReady:true};
-  out.ok = out.groundSpeed>5 && out.bhopMaxSpeed>=5.5 && out.combat.shots>=3 && out.combat.botHp<100 && out.maps.lockdownColliders>20 && out.maps.laneClear && out.maps.docksColliders>40 && out.maps.docksLaneClear && out.maps.restored==='depot' && (out.authClientLoaded||out.socketLazyLoader) && out.peerLazyLoader && out.boardRows>=8 && out.drawCalls>0 && out.drawCalls<500 && out.v6.weapons>=5 && out.v6.shotgunPellets===8 && out.v6.skins>=4 && out.maps.foundryColliders>40 && out.maps.foundryLaneClear && out.v7.enemyBot1===true && out.v7.friendlyBot0===false && out.v7.streakAfterKill===3 && out.v7.maps>=4 && out.maps.skylineColliders>40 && out.maps.skylineLaneClear && out.maps.crossroadsColliders>40 && out.maps.crossroadsLaneClear===true && out.v15.maps>=6 && out.v10.maps>=6 && out.maps.harborColliders>40 && out.maps.harborLaneClear===true && out.v23.maps>=7 && out.maps.mesaColliders>40 && out.maps.mesaLaneClear===true && out.v24.maps>=8 && out.maps.vaultColliders>40 && out.maps.vaultLaneClear===true && out.v26.maps>=9 && out.maps.rooftopColliders>40 && out.maps.rooftopLaneClear===true && out.v28.maps>=10 && out.maps.substationColliders>40 && out.maps.substationLaneClear===true && out.v29.maps>=11 && out.maps.yardColliders>40 && out.maps.yardLaneClear===true && out.v30.maps>=12 && out.maps.galleryColliders>40 && out.maps.galleryLaneClear===true && out.v31.maps>=13 && out.maps.atriumColliders>40 && out.maps.atriumLaneClear===true && out.v32.maps>=14 && out.maps.depot2Colliders>40 && out.maps.depot2LaneClear===true && out.v33.maps>=15 && out.maps.clinicColliders>40 && out.maps.clinicLaneClear===true && out.v34.maps>=16 && out.maps.harbor2Colliders>40 && out.maps.harbor2LaneClear===true && out.v35.maps>=17 && out.maps.vertigoColliders>40 && out.maps.vertigoLaneClear===true && out.v36.maps>=18 && out.maps.foundry2Colliders>40 && out.maps.foundry2LaneClear===true && out.v37.maps>=19 && out.maps.skyline2Colliders>40 && out.maps.skyline2LaneClear===true && out.v38.maps>=20 && out.v8.classes>=5 && out.v12.gunnerWeapon===4 && out.v12.gunnerHp===115 && out.v8.bruteMaxHp===140 && out.v8.bruteWeapon===3 && out.v8.regenHpAfter>50 && out.v13.accountUI===true && out.v13.hasTokenFn===true && out.v27.zones===3 && out.v27.centreOk && out.v27.leaderOwns && out.v27.contestedNull && out.v27.soloOwns && out.v27.lobbyDomination && out.v27.hudOk;
+  out.ok = out.groundSpeed>5 && out.bhopMaxSpeed>=5.5 && out.combat.shots>=3 && out.combat.botHp<100 && out.maps.lockdownColliders>20 && out.maps.laneClear && out.maps.docksColliders>40 && out.maps.docksLaneClear && out.maps.restored==='depot' && (out.authClientLoaded||out.socketLazyLoader) && out.peerLazyLoader && out.boardRows>=8 && out.drawCalls>0 && out.drawCalls<500 && out.v6.weapons>=5 && out.v6.shotgunPellets===8 && out.v6.skins>=4 && out.maps.foundryColliders>40 && out.maps.foundryLaneClear && out.v7.enemyBot1===true && out.v7.friendlyBot0===false && out.v7.streakAfterKill===3 && out.v7.maps>=4 && out.maps.skylineColliders>40 && out.maps.skylineLaneClear && out.maps.crossroadsColliders>40 && out.maps.crossroadsLaneClear===true && out.v15.maps>=6 && out.v10.maps>=6 && out.maps.harborColliders>40 && out.maps.harborLaneClear===true && out.v23.maps>=7 && out.maps.mesaColliders>40 && out.maps.mesaLaneClear===true && out.v24.maps>=8 && out.maps.vaultColliders>40 && out.maps.vaultLaneClear===true && out.v26.maps>=9 && out.maps.rooftopColliders>40 && out.maps.rooftopLaneClear===true && out.v28.maps>=10 && out.maps.substationColliders>40 && out.maps.substationLaneClear===true && out.v29.maps>=11 && out.maps.yardColliders>40 && out.maps.yardLaneClear===true && out.v30.maps>=12 && out.maps.galleryColliders>40 && out.maps.galleryLaneClear===true && out.v31.maps>=13 && out.maps.atriumColliders>40 && out.maps.atriumLaneClear===true && out.v32.maps>=14 && out.maps.depot2Colliders>40 && out.maps.depot2LaneClear===true && out.v33.maps>=15 && out.maps.clinicColliders>40 && out.maps.clinicLaneClear===true && out.v34.maps>=16 && out.maps.harbor2Colliders>40 && out.maps.harbor2LaneClear===true && out.v35.maps>=17 && out.maps.vertigoColliders>40 && out.maps.vertigoLaneClear===true && out.v36.maps>=18 && out.maps.foundry2Colliders>40 && out.maps.foundry2LaneClear===true && out.v37.maps>=19 && out.maps.skyline2Colliders>40 && out.maps.skyline2LaneClear===true && out.v38.maps>=20 && out.maps.lockdown2Colliders>40 && out.maps.lockdown2LaneClear===true && out.v39.maps>=21 && out.v8.classes>=5 && out.v12.gunnerWeapon===4 && out.v12.gunnerHp===115 && out.v8.bruteMaxHp===140 && out.v8.bruteWeapon===3 && out.v8.regenHpAfter>50 && out.v13.accountUI===true && out.v13.hasTokenFn===true && out.v27.zones===3 && out.v27.centreOk && out.v27.leaderOwns && out.v27.contestedNull && out.v27.soloOwns && out.v27.lobbyDomination && out.v27.hudOk;
   const pre=document.createElement('pre'); pre.id='selftest'; pre.textContent='SELFTEST '+JSON.stringify(out);
   document.body.appendChild(pre);
   document.title='SELFTEST '+(out.ok?'PASS':'FAIL');
