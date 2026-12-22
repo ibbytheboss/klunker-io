@@ -108,3 +108,6 @@ Stack: Three.js 0.160 minified (670,681 bytes, vendor/three.module.min.js) + Pee
 ## v18 (Dec 21, faster time-to-playable)
 - PeerJS (93KB) and Socket.IO client (50KB) were blocking `<script>` tags before the game module. They now lazy-load on demand: Socket.IO only when hosting/joining an authoritative room, PeerJS only for the legacy fallback room path. Solo/bot play and the first rendered frame no longer wait on either.
 - `window.__klunker` (the ready/playable signal) is now set immediately before the render loop starts instead of after the self-test block.
+
+## v19 (Dec 21, early server warm-up)
+- Inline head script pings the authoritative server `/health` the moment the page loads, so the Render free-tier wake starts in parallel with the game download and lobby time instead of only after pressing Play/Host. It overlaps the wake; it does not eliminate the free-tier spin-down itself.
