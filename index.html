@@ -10,6 +10,7 @@
 #cross i:nth-child(1){left:12px;top:0;width:2px;height:7px}#cross i:nth-child(2){left:12px;bottom:0;width:2px;height:7px}
 #cross i:nth-child(3){top:12px;left:0;height:2px;width:7px}#cross i:nth-child(4){top:12px;right:0;height:2px;width:7px}
 #hit{left:50%;top:50%;transform:translate(-50%,-50%);font-size:28px;font-weight:900;color:#ff4757;opacity:0}
+#streak{left:50%;top:34%;transform:translateX(-50%);font-size:34px;font-weight:1000;letter-spacing:2px;color:#ffb03a;text-shadow:0 2px 18px rgba(255,120,40,.55);opacity:0;transition:opacity .3s}
 #bottomLeft{left:22px;bottom:22px;background:rgba(8,12,28,.55);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:10px 14px;backdrop-filter:blur(6px)}
 #hpBarWrap{width:210px;height:10px;background:#222;border-radius:99px;overflow:hidden;margin-top:4px}
 #hpBar{height:100%;width:100%;background:linear-gradient(90deg,#37e08b,#b6ff5e)}
@@ -55,6 +56,7 @@ kbd{background:#1e2a4d;border:1px solid #41538a;border-bottom-width:3px;border-r
 <div class="hud" id="board"><h3>SCOREBOARD — TAB</h3><div id="boardBody"></div></div>
 <div class="hud" id="cross"><i></i><i></i><i></i><i></i></div>
 <div class="hud" id="hit">✕</div>
+<div class="hud" id="streak"></div>
 <div class="hud" id="bottomLeft"><span class="badge" id="pname">YOU</span> <b id="hpText">100 HP</b><div id="hpBarWrap"><div id="hpBar"></div></div><div style="font-size:11px;color:#b9c6ff;margin-top:5px" id="fps">— FPS</div></div>
 <div class="hud" id="ammoBox"><div style="font-size:11px;letter-spacing:2px;color:#9fb4ff" id="wname">RIFLE · AUTO</div><div id="ammo">30 <span style="font-size:16px;color:#8fa3e8">/ ∞</span></div><div style="font-size:11px;color:#8fa3e8" id="reloadHint">R reload · 1/2/3/4 weapons</div></div>
 <div id="pause"><div class="card" style="width:min(420px,92vw);text-align:center"><div class="logo" style="font-size:36px">PAUSED</div><p class="sub">Click to jump back in. Your bots kept fighting.</p><button class="primary" id="resumeBtn" style="width:100%">Resume</button></div></div>
@@ -68,7 +70,12 @@ kbd{background:#1e2a4d;border:1px solid #41538a;border-bottom-width:3px;border-r
 <select id="mapSelect" style="width:100%;padding:11px;border-radius:12px;border:1px solid #334;background:#0f1730;color:#fff;font-weight:800;font-size:16px;margin-top:4px">
 <option value="depot">Depot — open blocks + containers</option>
 <option value="lockdown">Lockdown — fortress lanes + platforms</option>
-<option value="docks">Docks — container yards + warehouses</option></select></div>
+<option value="docks">Docks — container yards + warehouses</option>
+<option value="foundry">Foundry — furnace halls + stacks</option></select></div>
+<div style="margin-top:12px"><label style="font-size:12px;letter-spacing:2px;color:#9fb4ff">MODE</label>
+<select id="modeSelect" style="width:100%;padding:11px;border-radius:12px;border:1px solid #334;background:#0f1730;color:#fff;font-weight:800;font-size:16px;margin-top:4px">
+<option value="ffa">Free for all — everyone for themselves</option>
+<option value="teams">Teams 4v4 — RED vs BLUE, no friendly fire</option></select></div>
 <div style="margin-top:12px"><label style="font-size:12px;letter-spacing:2px;color:#9fb4ff">LOADOUT SKIN</label>
 <select id="skinSelect" style="width:100%;padding:11px;border-radius:12px;border:1px solid #334;background:#0f1730;color:#fff;font-weight:800;font-size:16px;margin-top:4px">
 <option value="neon">Neon Ops — blue / green</option>
