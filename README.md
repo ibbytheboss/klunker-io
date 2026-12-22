@@ -98,3 +98,6 @@ Stack: Three.js 0.160 minified (670,681 bytes, vendor/three.module.min.js) + Pee
 
 ## v15 (Dec 21, sixth map)
 - New sixth map **Crossroads** (59 colliders): central cross kept tall-free so both lanes stay readable, quadrant blocks, corner towers, crate stacks. Dumped from the running client into server/maps.json (boxes/spawns/waypoints), so the authoritative server raycasts and collides on the exact same geometry. Selectable in the lobby MAP picker; server reports `klunker-authoritative-v15` (durable flag unchanged).
+
+## v16 (Dec 21, durable load fix)
+- Fixed a boot race found by a public redeploy test: v14/v15 loaded MantleDB fire-and-forget after listening, so an early login could miss accounts and an early save could overwrite the durable store with empty local state. v16 awaits the MantleDB load (8s timeout) before `listen`, and never writes to MantleDB until that load has finished. Proved locally and publicly: an account registered before a Render redeploy signs in again after it.
