@@ -1,10 +1,10 @@
-// klunker.io authoritative server v17: the SERVER decides hits and simulates bots.
+// klunker.io authoritative server v20: the SERVER decides hits and simulates bots.
 // Client sends only: inputs (move/yaw/pitch/weapon/crouch) and shot rays (origin+dir+weapon+map).
 // Server raycasts the ray against the exported map AABBs and victim spheres (head/body),
 // applies server-owned HP/damage, rate-limits per weapon, clamps speed (anti-teleport),
 // spawns per-map, and broadcasts 20Hz snapshots. Client victim/headshot claims are ignored.
 import { createServer } from 'node:http';
-import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
+import { scryptSync, randomBytes, createHmac, timingSafeEqual } from 'node:crypto';
 import { readFileSync, writeFile } from 'node:fs';
 import { Server } from 'socket.io';
 
@@ -33,7 +33,7 @@ function maxHpOf(p){ return (p && CLASSES[p.classKey]) ? CLASSES[p.classKey].hp 
 const careerByName = new Map();
 // --- accounts (v13): password login protects a callsign's career. Salted scrypt hashes only, never plaintext.
 const accountsByName = new Map(); // key -> {salt, hash}
-const tokensByValue = new Map(); // token -> account key (in-memory only; clients re-login after a server restart)
+// v20: session tokens are deterministic HMACs of the account's salt+hash, so a token issued before a server restart still validates after restart (no re-login) and nothing token-shaped lives only in memory.
 const CAREER_FILE = process.env.CAREER_FILE ? new URL(process.env.CAREER_FILE, import.meta.url) : new URL('./career.json', import.meta.url);
 try { const saved = JSON.parse(readFileSync(CAREER_FILE, 'utf8')); const careers = (saved && saved.careers) ? saved.careers : saved; for (const [k,v] of Object.entries(careers||{})) if (v && typeof v==='object' && ('matches' in v || 'kills' in v)) careerByName.set(k, {matches:v.matches||0,kills:v.kills||0,deaths:v.deaths||0,bestKills:v.bestKills||0}); if (saved && saved.accounts) for (const [k,v] of Object.entries(saved.accounts)) if (v && v.salt && v.hash) accountsByName.set(k, {salt:v.salt, hash:v.hash}); } catch(e) { /* first boot: no file yet */ }
 let careerSaveTimer=null;
@@ -67,8 +67,9 @@ if(durableStore){
   if(!ok){ setTimeout(async()=>{ if(await loadDurable()) writeStores(); }, 5000); }
 }
 function hashPw(pw, salt){ return scryptSync(String(pw), salt, 64).toString('hex'); }
-function newToken(key){ const t=randomBytes(24).toString('hex'); tokensByValue.set(t, key); return t; }
-function accountForToken(tok, key){ if(!tok) return false; const k=tokensByValue.get(String(tok)); return k===key; }
+function tokenFor(key){ const a=accountsByName.get(key); if(!a) return ''; return createHmac('sha256', a.hash).update(key+':'+a.salt).digest('hex'); }
+function newToken(key){ return tokenFor(key); }
+function accountForToken(tok, key){ if(!tok) return false; const a=accountsByName.get(key); if(!a) return false; const want=Buffer.from(tokenFor(key),'hex'), got=Buffer.from(String(tok),'hex'); return got.length===want.length && timingSafeEqual(got,want); }
 function validName(n){ return /^[A-Za-z0-9_]{3,16}$/.test(String(n||'').trim()); }
 function careerKey(name){ return String(name||'').trim().toUpperCase().slice(0,16); }
 function careerOf(name){ const k=careerKey(name); let c=careerByName.get(k); if(!c){ c={matches:0,kills:0,deaths:0,bestKills:0}; careerByName.set(k,c);} return c; }
@@ -100,8 +101,8 @@ const http = createServer((req, res) => {
     }); return;
   }
   if (req.url.startsWith('/career')) { const u=new URL(req.url,'http://x'); const n=u.searchParams.get('name')||''; res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({name:careerKey(n), ...careerPub(n), account:accountsByName.has(careerKey(n))})); }
-  if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, service:'klunker-authoritative-v17', durable:durableStore, durableLoaded, rooms:rooms.size, players:[...rooms.values()].reduce((a,r)=>a+r.players.size,0)})); }
-  res.writeHead(200, {'content-type':'text/plain'}); res.end('klunker.io authoritative server v17 — connect via Socket.IO client (server-simulated bots fill every room)');
+  if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, service:'klunker-authoritative-v20', durable:durableStore, durableLoaded, rooms:rooms.size, players:[...rooms.values()].reduce((a,r)=>a+r.players.size,0)})); }
+  res.writeHead(200, {'content-type':'text/plain'}); res.end('klunker.io authoritative server v20 — connect via Socket.IO client (server-simulated bots fill every room)');
 });
 const io = new Server(http, { cors: { origin: ORIGIN, methods: ['GET','POST'] }, transports: ['websocket','polling'] });
 const rooms = new Map();
@@ -390,4 +391,4 @@ setInterval(() => {
   }
 }, 50);
 
-http.listen(PORT, () => console.log(`klunker authoritative server v17 on :${PORT} (CORS ${ORIGIN})`));
+http.listen(PORT, () => console.log(`klunker authoritative server v20 on :${PORT} (CORS ${ORIGIN})`));
