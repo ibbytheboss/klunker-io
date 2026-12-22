@@ -1,4 +1,4 @@
-// klunker.io authoritative server v20: the SERVER decides hits and simulates bots.
+// klunker.io authoritative server v21: the SERVER decides hits and simulates bots.
 // Client sends only: inputs (move/yaw/pitch/weapon/crouch) and shot rays (origin+dir+weapon+map).
 // Server raycasts the ray against the exported map AABBs and victim spheres (head/body),
 // applies server-owned HP/damage, rate-limits per weapon, clamps speed (anti-teleport),
@@ -82,6 +82,11 @@ function creditKill(shooter, victim){
 }
 function creditMatch(p){ if(p && !p.bot){ careerOf(creditKeyOf(p)).matches++; scheduleCareerSave(); } }
 const http = createServer((req, res) => {
+  // v21: CORS for browser-origin calls (v19 warm-up ping, account POSTs from Pages origin). Socket.IO has its own CORS config below.
+  res.setHeader('Access-Control-Allow-Origin', ORIGIN);
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   if (req.method==='POST' && (req.url==='/register' || req.url==='/login')) {
     let body=''; req.on('data',c=>{ body+=c; if(body.length>4096) req.destroy(); }); req.on('end',()=>{
       const send=(code,obj)=>{ res.writeHead(code, {'content-type':'application/json'}); res.end(JSON.stringify(obj)); };
@@ -101,8 +106,8 @@ const http = createServer((req, res) => {
     }); return;
   }
   if (req.url.startsWith('/career')) { const u=new URL(req.url,'http://x'); const n=u.searchParams.get('name')||''; res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({name:careerKey(n), ...careerPub(n), account:accountsByName.has(careerKey(n))})); }
-  if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, service:'klunker-authoritative-v20', durable:durableStore, durableLoaded, rooms:rooms.size, players:[...rooms.values()].reduce((a,r)=>a+r.players.size,0)})); }
-  res.writeHead(200, {'content-type':'text/plain'}); res.end('klunker.io authoritative server v20 — connect via Socket.IO client (server-simulated bots fill every room)');
+  if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, service:'klunker-authoritative-v21', durable:durableStore, durableLoaded, rooms:rooms.size, players:[...rooms.values()].reduce((a,r)=>a+r.players.size,0)})); }
+  res.writeHead(200, {'content-type':'text/plain'}); res.end('klunker.io authoritative server v21 — connect via Socket.IO client (server-simulated bots fill every room)');
 });
 const io = new Server(http, { cors: { origin: ORIGIN, methods: ['GET','POST'] }, transports: ['websocket','polling'] });
 const rooms = new Map();
@@ -391,4 +396,4 @@ setInterval(() => {
   }
 }, 50);
 
-http.listen(PORT, () => console.log(`klunker authoritative server v20 on :${PORT} (CORS ${ORIGIN})`));
+http.listen(PORT, () => console.log(`klunker authoritative server v21 on :${PORT} (CORS ${ORIGIN})`));
