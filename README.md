@@ -126,3 +126,6 @@ Stack: Three.js 0.160 minified (670,681 bytes, vendor/three.module.min.js) + Pee
 
 ## v24 (Dec 21, eighth map)
 - Added Mesa: raised central plateau with stairs, canyon walls flanking a clear cross lane, corner blocks and crane towers. Client builder, lobby option, spawns/waypoints, server whitelists and server/maps.json colliders shipped together.
+
+## v25 (Dec 21, parallel module preload)
+- Added `<link rel=modulepreload>` for `vendor/three.module.min.js` and `app.js` in the document head, so the engine (655KB) and game module begin downloading in parallel with the lobby HTML/CSS instead of only after the body scripts are reached. The importmap and module script remain at the end of body unchanged in behavior.
