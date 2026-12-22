@@ -85,3 +85,6 @@ Stack: Three.js 0.160 minified (670,681 bytes, vendor/three.module.min.js) + Pee
 ## v12 (Dec 21, fifth class/weapon)
 - Fifth weapon **LMG · HEAVY** (key 5, 18 dmg, 110ms auto, 75-round mag, 180 range) and fifth class **Gunner** (115 HP, 0.92x speed, spawns with LMG), selectable in lobby CLASS picker; server enforces Gunner HP/weapon/speed clamp, server bots cycle all five classes, weapon indices 0-4 validated server-side. Desk-checked locally: self-test asserts weapons>=5, classes>=5, gunner weapon 4 / 115 HP, Skyline still passes (see live proof in repo history / handoff for the public-server Gunner hit).
 - Server reports `klunker-authoritative-v12`.
+
+## v12.1 (Dec 21, polish)
+- Lobby help now lists key 5 LMG; server root/log version strings corrected to v12 (health was already v12).
