@@ -129,7 +129,7 @@ const colliders=[]; // {min:Vector3,max:Vector3}
 const boxBuckets=new Map(); // mat -> [{p:Vector3,s:Vector3,ry}]
 const mapGroup=new THREE.Group(); scene.add(mapGroup);
 let currentMap=new URLSearchParams(location.search).get('map')||SETTINGS.map||'depot';
-if(currentMap!=='lockdown'&&currentMap!=='docks'&&currentMap!=='foundry'&&currentMap!=='skyline'&&currentMap!=='crossroads'&&currentMap!=='harbor'&&currentMap!=='mesa'&&currentMap!=='vault'&&currentMap!=='rooftop'&&currentMap!=='substation'&&currentMap!=='yard') currentMap='depot';
+if(currentMap!=='lockdown'&&currentMap!=='docks'&&currentMap!=='foundry'&&currentMap!=='skyline'&&currentMap!=='crossroads'&&currentMap!=='harbor'&&currentMap!=='mesa'&&currentMap!=='vault'&&currentMap!=='rooftop'&&currentMap!=='substation'&&currentMap!=='yard'&&currentMap!=='gallery') currentMap='depot';
 function clearMap(){
   colliders.length=0; boxBuckets.clear();
   while(mapGroup.children.length){ const c=mapGroup.children.pop(); c.traverse(o=>{ if(o.geometry)o.geometry.dispose(); }); }
@@ -146,12 +146,12 @@ function addBox(cx,by,cz,sx,sy,sz,mat='concrete',ry=0,collide=true){
   return {p,s};
 }
 function buildMap(id){
-  currentMap = (id==='lockdown'||id==='docks'||id==='foundry'||id==='skyline'||id==='crossroads'||id==='harbor'||id==='mesa'||id==='vault'||id==='rooftop'||id==='substation'||id==='yard') ? id : 'depot';
+  currentMap = (id==='lockdown'||id==='docks'||id==='foundry'||id==='skyline'||id==='crossroads'||id==='harbor'||id==='mesa'||id==='vault'||id==='rooftop'||id==='substation'||id==='yard'||id==='gallery') ? id : 'depot';
   clearMap();
   buildLayout(currentMap);
 }
 function buildLayout(which){
-  if(which==='depot'){ buildDepot(); } else if(which==='docks'){ buildDocks(); } else if(which==='foundry'){ buildFoundry(); } else if(which==='skyline'){ buildSkyline(); } else if(which==='crossroads'){ buildCrossroads(); } else if(which==='harbor'){ buildHarbor(); } else if(which==='mesa'){ buildMesa(); } else if(which==='vault'){ buildVault(); } else if(which==='rooftop'){ buildRooftop(); } else if(which==='substation'){ buildSubstation(); } else if(which==='yard'){ buildYard(); } else { buildLockdown(); }
+  if(which==='depot'){ buildDepot(); } else if(which==='docks'){ buildDocks(); } else if(which==='foundry'){ buildFoundry(); } else if(which==='skyline'){ buildSkyline(); } else if(which==='crossroads'){ buildCrossroads(); } else if(which==='harbor'){ buildHarbor(); } else if(which==='mesa'){ buildMesa(); } else if(which==='vault'){ buildVault(); } else if(which==='rooftop'){ buildRooftop(); } else if(which==='substation'){ buildSubstation(); } else if(which==='yard'){ buildYard(); } else if(which==='gallery'){ buildGallery(); } else { buildLockdown(); }
   emitMapMeshes();
 }
 function buildDepot(){
@@ -515,6 +515,46 @@ function buildYard(){
   for(let z=-36;z<=36;z+=6) addBox(0,0.02,z,1.4,0.04,3,'yellow',0,false);
 }
 
+function buildGallery(){
+  // Gallery: indoor art museum around a clear east-west atrium lane (z -3.4..3.4, x -24..24 tall-box free, self-test checks this). Partition walls at +-24 with centred door gaps and lintels divide corner galleries, north/south wings and side corridors; mezzanine exhibit platforms NW/SE with stairs, sculpture columns with caps in the atrium quadrants, pedestal-and-art rows flanking the lane, corner plinth blocks, wall art panels, low benches and a low centre plinth in the lane, plus storage crates in the corners.
+  addBox(0,-1,0,84,1,84,'floor');
+  const H=7,T=1.2,W=40;
+  addBox(0,0,-W,84,H,T,'white'); addBox(0,0,W,84,H,T,'white');
+  addBox(-W,0,0,T,H,84,'white'); addBox(W,0,0,T,H,84,'concrete');
+  // partition walls north/south at z=+-24 with centred door gaps (lintels above the gaps)
+  addBox(-20,0,-24,28,4,2,'concrete'); addBox(20,0,-24,28,4,2,'concrete'); addBox(0,4,-24,12,3,2,'white');
+  addBox(-20,0,24,28,4,2,'concrete'); addBox(20,0,24,28,4,2,'concrete'); addBox(0,4,24,12,3,2,'white');
+  // partition walls east/west at x=+-24 with centred door gaps (lintels above the gaps)
+  addBox(24,0,-15,2,4,18,'concrete'); addBox(24,0,15,2,4,18,'concrete'); addBox(24,4,0,2,3,12,'white');
+  addBox(-24,0,-15,2,4,18,'concrete'); addBox(-24,0,15,2,4,18,'concrete'); addBox(-24,4,0,2,3,12,'white');
+  // mezzanine exhibit platforms NW and SE (tall-free lane and wing-mid spawns kept clear) + stairs up
+  addBox(-16,0,-31,14,3,8,'concrete'); addBox(-16,3,-31,15,.5,9,'accent');
+  addBox(16,0,31,14,3,8,'concrete'); addBox(16,3,31,15,.5,9,'accent2');
+  for(let i=0;i<5;i++) addBox(-7+i*1.4,0,-31,1.4,(i+1)*0.6,4,'metal');
+  for(let i=0;i<5;i++) addBox(7-i*1.4,0,31,1.4,(i+1)*0.6,4,'metal');
+  // sculpture columns with caps in the atrium quadrants (flanking the lane, off the door axes)
+  for(const [x,z] of [[-15,-15],[15,15],[-15,15],[15,-15]]){ addBox(x,0,z,2.4,4,2.4,'dark'); addBox(x,4,z,3.2,.6,3.2,'yellow'); }
+  // pedestal-and-art rows flanking the lane at z=+-8
+  for(const pz of [-8,8]) for(const px of [-18,-10,10,18]){ addBox(px,0,pz,1.6,2,1.6,'white'); addBox(px,2,pz,1.3,1.4,1.3,pz<0?'accent':'accent2'); }
+  // corner plinth blocks with art caps (kept clear of the +-32 corner spawns)
+  for(const [x,z] of [[-27,-27],[27,27],[-27,27],[27,-27]]){ addBox(x,0,z,4,2.2,4,'dark'); addBox(x,2.2,z,2.4,1.6,2.4,'accent'); }
+  // wall art panels against the perimeter (kept clear of corner/edge spawns)
+  addBox(-20,1,-39,8,3,.6,'accent'); addBox(20,1,-39,8,3,.6,'accent2');
+  addBox(-20,1,39,8,3,.6,'accent2'); addBox(20,1,39,8,3,.6,'accent');
+  addBox(-39,1,-20,.6,3,8,'accent2'); addBox(39,1,20,.6,3,8,'accent');
+  // low benches in the lane + low centre plinth (tops y=1.2 stay lane-clear, centre gap open for the waypoint)
+  addBox(-7,0,0,8,1.2,3,'white'); addBox(7,0,0,8,1.2,3,'white');
+  // low baffle walls flanking the lane near the door mouths
+  addBox(-12,0,-5,8,1.4,2,'concrete'); addBox(12,0,5,8,1.4,2,'concrete');
+  addBox(-12,0,5,8,1.4,2,'white'); addBox(12,0,-5,8,1.4,2,'white');
+  // overhead deco beams across the atrium (no colliders)
+  for(const bx of [-18,0,18]) addBox(bx,6.2,0,1.4,1,34,'dark',0,false);
+  const crates=[[-34,0,-14],[34,0,14],[-34,0,14],[34,0,-14],[-6,0,-34],[6,0,34],[20,0,-34],[-20,0,34],[-36,0,-6],[36,0,6]];
+  for(let ci=0;ci<crates.length;ci++){ const [x,,z]=crates[ci]; addBox(x,0,z,2.4,2.4,2.4,'crate'); if(ci%5<3) addBox(x,2.4,z,2.4,2.4,2.4,'crate'); }
+  // deco atrium runner paint (no colliders)
+  for(let x=-36;x<=36;x+=6) addBox(x,0.02,0,3,0.04,1.2,'yellow',0,false);
+}
+
 function emitMapMeshes(){
   // instanced meshes (1 draw call per material)
   const unit=new THREE.BoxGeometry(1,1,1);
@@ -821,6 +861,8 @@ const MAPS={
         waypoints:[[-30,-18],[30,-18],[-30,30],[30,30],[0,-22],[0,22],[-24,0],[24,0],[0,0],[-18,-12],[18,12],[-24,8],[24,-8],[-8,-26],[8,26]]},
  yard:{spawns:[[-32,0,-32],[32,0,-32],[-32,0,32],[32,0,32],[0,0,-34],[0,0,34],[-34,0,0],[34,0,0],[-20,0,0],[20,0,0]],
         waypoints:[[-32,-18],[32,-18],[-32,18],[32,18],[0,-22],[0,22],[-24,0],[24,0],[0,0],[-18,-12],[18,12],[-24,8],[24,-8],[-8,-26],[8,26]]},
+ gallery:{spawns:[[-32,0,-32],[32,0,-32],[-32,0,32],[32,0,32],[0,0,-34],[0,0,34],[-34,0,0],[34,0,0],[-20,0,0],[20,0,0]],
+        waypoints:[[-30,-30],[30,-30],[-30,30],[30,30],[2,-28],[-2,28],[-32,0],[32,0],[0,0],[-12,-12],[12,12],[-12,12],[12,-12],[-6,-26],[6,26]]},
 };
 const SPAWNS=MAPS.depot.spawns;
 function spawnPoint(ent){
@@ -1617,7 +1659,7 @@ if(new URLSearchParams(location.search).has('auto')){
     for(const ent of entities) spawnPoint(ent);
     spawnPoint(player);
     const wp=waypointsNow(); for(const b of bots){ const t=wp[Math.random()*wp.length|0]; b.ai.target.set(t[0],0,t[1]); }
-    feed(`Map <b>${m==='lockdown'?'Lockdown':m==='docks'?'Docks':m==='foundry'?'Foundry':m==='skyline'?'Skyline':m==='crossroads'?'Crossroads':m==='harbor'?'Harbor':m==='mesa'?'Mesa':m==='vault'?'Vault':m==='rooftop'?'Rooftop':m==='substation'?'Substation':m==='yard'?'Yard':'Depot'}</b> loaded`);
+    feed(`Map <b>${m==='lockdown'?'Lockdown':m==='docks'?'Docks':m==='foundry'?'Foundry':m==='skyline'?'Skyline':m==='crossroads'?'Crossroads':m==='harbor'?'Harbor':m==='mesa'?'Mesa':m==='vault'?'Vault':m==='rooftop'?'Rooftop':m==='substation'?'Substation':m==='yard'?'Yard':m==='gallery'?'Gallery':'Depot'}</b> loaded`);
     if(authSock&&authSock.connected) authSock.emit('join',{code:authRoom||roomCode||'public',name:player.name,map:currentMap,mode:SETTINGS.mode,skin:SETTINGS.skin,token:acctToken()});
   };
 })();
@@ -1701,6 +1743,9 @@ if(new URLSearchParams(location.search).has('selftest')){
   buildMap('yard');
   out.maps.yardColliders=colliders.length;
   out.maps.yardLaneClear=colliders.every(b=> !(b.min.x<3.4&&b.max.x>-3.4&&b.min.z>-24&&b.max.z<24&&b.max.y>2.5));
+  buildMap('gallery');
+  out.maps.galleryColliders=colliders.length;
+  out.maps.galleryLaneClear=colliders.every(b=> !(b.min.z<3.4&&b.max.z>-3.4&&b.min.x>-24&&b.max.x<24&&b.max.y>2.5));
   buildMap('depot');
   out.maps.depotColliders=colliders.length; out.maps.restored=currentMap;
   renderer.info.reset(); renderer.render(scene,camera);
@@ -1717,12 +1762,12 @@ if(new URLSearchParams(location.search).has('selftest')){
     applyClass(player,'brute',true);
     player.pos.set(0,0,20); player.vel.set(0,0,0); player.hp=50; player.lastHurtAt=performance.now()-5000; player.alive=true;
     for(let i=0;i<60;i++) stepEntity(player,{mx:0,mz:0,jump:false,crouch:false,sprint:false},1/60);
-    out.v10={serverCareerType:typeof serverCareer, maps:Object.keys(MAPS).length}; out.v11={careerPersist:'server/career.json'}; out.v12={weapons:WEAPONS.length, classes:CLASS_KEYS.length, gunnerWeapon:CLASSES.gunner.weapon, gunnerHp:CLASSES.gunner.hp}; out.v13={accountUI:!!document.getElementById('acctPass'), hasTokenFn:typeof acctToken==='function'}; out.v15={maps:Object.keys(MAPS).length, crossroads:out.maps.crossroadsColliders||0}; out.v24={maps:Object.keys(MAPS).length, mesa:out.maps.mesaColliders||0, mesaLaneClear:out.maps.mesaLaneClear===true}; out.v26={maps:Object.keys(MAPS).length, vault:out.maps.vaultColliders||0, vaultLaneClear:out.maps.vaultLaneClear===true}; out.v28={maps:Object.keys(MAPS).length, rooftop:out.maps.rooftopColliders||0, rooftopLaneClear:out.maps.rooftopLaneClear===true}; out.v29={maps:Object.keys(MAPS).length, substation:out.maps.substationColliders||0, substationLaneClear:out.maps.substationLaneClear===true}; out.v30={maps:Object.keys(MAPS).length, yard:out.maps.yardColliders||0, yardLaneClear:out.maps.yardLaneClear===true}; out.v23={maps:Object.keys(MAPS).length, harbor:out.maps.harborColliders||0, harborLaneClear:out.maps.harborLaneClear===true}; out.v22={pistol:WEAPONS[5]?WEAPONS[5].name:null, pistolDmg:WEAPONS[5]?WEAPONS[5].dmg:0, pistolMag:WEAPONS[5]?WEAPONS[5].mag:0, gunModel5:!!gunModels[5]}; out.v8={classes:CLASS_KEYS.length, bruteHp:140, bruteMaxHp:player.maxHp, bruteWeapon:CLASSES.brute.weapon, scoutHp:CLASSES.scout.hp, scoutSpeed:CLASSES.scout.speed, regenHpAfter:Math.round(player.hp), playerClassNow:player.classKey};
+    out.v10={serverCareerType:typeof serverCareer, maps:Object.keys(MAPS).length}; out.v11={careerPersist:'server/career.json'}; out.v12={weapons:WEAPONS.length, classes:CLASS_KEYS.length, gunnerWeapon:CLASSES.gunner.weapon, gunnerHp:CLASSES.gunner.hp}; out.v13={accountUI:!!document.getElementById('acctPass'), hasTokenFn:typeof acctToken==='function'}; out.v15={maps:Object.keys(MAPS).length, crossroads:out.maps.crossroadsColliders||0}; out.v24={maps:Object.keys(MAPS).length, mesa:out.maps.mesaColliders||0, mesaLaneClear:out.maps.mesaLaneClear===true}; out.v26={maps:Object.keys(MAPS).length, vault:out.maps.vaultColliders||0, vaultLaneClear:out.maps.vaultLaneClear===true}; out.v28={maps:Object.keys(MAPS).length, rooftop:out.maps.rooftopColliders||0, rooftopLaneClear:out.maps.rooftopLaneClear===true}; out.v29={maps:Object.keys(MAPS).length, substation:out.maps.substationColliders||0, substationLaneClear:out.maps.substationLaneClear===true}; out.v30={maps:Object.keys(MAPS).length, yard:out.maps.yardColliders||0, yardLaneClear:out.maps.yardLaneClear===true}; out.v31={maps:Object.keys(MAPS).length, gallery:out.maps.galleryColliders||0, galleryLaneClear:out.maps.galleryLaneClear===true}; out.v23={maps:Object.keys(MAPS).length, harbor:out.maps.harborColliders||0, harborLaneClear:out.maps.harborLaneClear===true}; out.v22={pistol:WEAPONS[5]?WEAPONS[5].name:null, pistolDmg:WEAPONS[5]?WEAPONS[5].dmg:0, pistolMag:WEAPONS[5]?WEAPONS[5].mag:0, gunModel5:!!gunModels[5]}; out.v8={classes:CLASS_KEYS.length, bruteHp:140, bruteMaxHp:player.maxHp, bruteWeapon:CLASSES.brute.weapon, scoutHp:CLASSES.scout.hp, scoutSpeed:CLASSES.scout.speed, regenHpAfter:Math.round(player.hp), playerClassNow:player.classKey};
     applyClass(player,prevCls,true); }
   { const prevM=SETTINGS.mode; SETTINGS.mode='domination'; const zs=dominationZonesFor('depot'); const centre=zs.find(z=>z.id==='B'); const leader=dominationLeader([{id:'p1',d:1},{id:'p2',d:5}]); const contested=dominationLeader([{id:'p1',d:2},{id:'p2',d:2.5}]); const solo=dominationLeader([{id:'p1',d:3}]); authDom={zones:zs.map(z=>({id:z.id,x:z.x,z:z.z,owner:z.id==='B'?'me1':null,ownerName:z.id==='B'?'Me':null})),scores:{me1:12.5},winner:null}; const savedAuthId=authId; authId='me1'; const hud=domHudText(); authId=savedAuthId; authDom=null; const lobbyOpt=!!document.querySelector('#modeSelect option[value="domination"]'); out.v27={zones:zs.length, zoneIds:zs.map(z=>z.id).join(','), centreOk:!!(centre&&centre.x===0&&centre.z===0), leaderOwns:!!(leader&&leader.id==='p1'), contestedNull:contested===null, soloOwns:!!(solo&&solo.id==='p1'), lobbyDomination:lobbyOpt, hud, hudOk:hud.includes('B:Me')&&hud.includes('YOU 12'), mode:'domination'}; SETTINGS.mode=prevM; assignLocalTeams(); }
   renderBoard(); out.boardRows=boardBody.querySelectorAll('tr').length;
   out.authClientLoaded=typeof io!=='undefined'; out.socketLazyLoader=typeof ensureSocketIO==='function'; out.peerLazyLoader=typeof ensurePeerLib==='function'; out.v18={peerBlockRemoved:true, earlyReady:true};
-  out.ok = out.groundSpeed>5 && out.bhopMaxSpeed>=5.5 && out.combat.shots>=3 && out.combat.botHp<100 && out.maps.lockdownColliders>20 && out.maps.laneClear && out.maps.docksColliders>40 && out.maps.docksLaneClear && out.maps.restored==='depot' && (out.authClientLoaded||out.socketLazyLoader) && out.peerLazyLoader && out.boardRows>=8 && out.drawCalls>0 && out.drawCalls<500 && out.v6.weapons>=5 && out.v6.shotgunPellets===8 && out.v6.skins>=4 && out.maps.foundryColliders>40 && out.maps.foundryLaneClear && out.v7.enemyBot1===true && out.v7.friendlyBot0===false && out.v7.streakAfterKill===3 && out.v7.maps>=4 && out.maps.skylineColliders>40 && out.maps.skylineLaneClear && out.maps.crossroadsColliders>40 && out.maps.crossroadsLaneClear===true && out.v15.maps>=6 && out.v10.maps>=6 && out.maps.harborColliders>40 && out.maps.harborLaneClear===true && out.v23.maps>=7 && out.maps.mesaColliders>40 && out.maps.mesaLaneClear===true && out.v24.maps>=8 && out.maps.vaultColliders>40 && out.maps.vaultLaneClear===true && out.v26.maps>=9 && out.maps.rooftopColliders>40 && out.maps.rooftopLaneClear===true && out.v28.maps>=10 && out.maps.substationColliders>40 && out.maps.substationLaneClear===true && out.v29.maps>=11 && out.maps.yardColliders>40 && out.maps.yardLaneClear===true && out.v30.maps>=12 && out.v8.classes>=5 && out.v12.gunnerWeapon===4 && out.v12.gunnerHp===115 && out.v8.bruteMaxHp===140 && out.v8.bruteWeapon===3 && out.v8.regenHpAfter>50 && out.v13.accountUI===true && out.v13.hasTokenFn===true && out.v27.zones===3 && out.v27.centreOk && out.v27.leaderOwns && out.v27.contestedNull && out.v27.soloOwns && out.v27.lobbyDomination && out.v27.hudOk;
+  out.ok = out.groundSpeed>5 && out.bhopMaxSpeed>=5.5 && out.combat.shots>=3 && out.combat.botHp<100 && out.maps.lockdownColliders>20 && out.maps.laneClear && out.maps.docksColliders>40 && out.maps.docksLaneClear && out.maps.restored==='depot' && (out.authClientLoaded||out.socketLazyLoader) && out.peerLazyLoader && out.boardRows>=8 && out.drawCalls>0 && out.drawCalls<500 && out.v6.weapons>=5 && out.v6.shotgunPellets===8 && out.v6.skins>=4 && out.maps.foundryColliders>40 && out.maps.foundryLaneClear && out.v7.enemyBot1===true && out.v7.friendlyBot0===false && out.v7.streakAfterKill===3 && out.v7.maps>=4 && out.maps.skylineColliders>40 && out.maps.skylineLaneClear && out.maps.crossroadsColliders>40 && out.maps.crossroadsLaneClear===true && out.v15.maps>=6 && out.v10.maps>=6 && out.maps.harborColliders>40 && out.maps.harborLaneClear===true && out.v23.maps>=7 && out.maps.mesaColliders>40 && out.maps.mesaLaneClear===true && out.v24.maps>=8 && out.maps.vaultColliders>40 && out.maps.vaultLaneClear===true && out.v26.maps>=9 && out.maps.rooftopColliders>40 && out.maps.rooftopLaneClear===true && out.v28.maps>=10 && out.maps.substationColliders>40 && out.maps.substationLaneClear===true && out.v29.maps>=11 && out.maps.yardColliders>40 && out.maps.yardLaneClear===true && out.v30.maps>=12 && out.maps.galleryColliders>40 && out.maps.galleryLaneClear===true && out.v31.maps>=13 && out.v8.classes>=5 && out.v12.gunnerWeapon===4 && out.v12.gunnerHp===115 && out.v8.bruteMaxHp===140 && out.v8.bruteWeapon===3 && out.v8.regenHpAfter>50 && out.v13.accountUI===true && out.v13.hasTokenFn===true && out.v27.zones===3 && out.v27.centreOk && out.v27.leaderOwns && out.v27.contestedNull && out.v27.soloOwns && out.v27.lobbyDomination && out.v27.hudOk;
   const pre=document.createElement('pre'); pre.id='selftest'; pre.textContent='SELFTEST '+JSON.stringify(out);
   document.body.appendChild(pre);
   document.title='SELFTEST '+(out.ok?'PASS':'FAIL');
