@@ -1,10 +1,10 @@
-// klunker.io authoritative server v10: the SERVER decides hits and simulates bots.
+// klunker.io authoritative server v11: the SERVER decides hits and simulates bots.
 // Client sends only: inputs (move/yaw/pitch/weapon/crouch) and shot rays (origin+dir+weapon+map).
 // Server raycasts the ray against the exported map AABBs and victim spheres (head/body),
 // applies server-owned HP/damage, rate-limits per weapon, clamps speed (anti-teleport),
 // spawns per-map, and broadcasts 20Hz snapshots. Client victim/headshot claims are ignored.
 import { createServer } from 'node:http';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFile } from 'node:fs';
 import { Server } from 'socket.io';
 
 const PORT = process.env.PORT || 8080;
@@ -26,20 +26,24 @@ const CLASS_KEYS = Object.keys(CLASSES);
 function classKeyOf(k){ return CLASSES[k]?k:'assault'; }
 function maxHpOf(p){ return (p && CLASSES[p.classKey]) ? CLASSES[p.classKey].hp : 100; }
 
-// --- server-side career (v10): keyed by normalized callsign, in-memory (lost on restart; no DB on free tier) ---
+// --- server-side career (v10, persisted v11): keyed by normalized callsign, saved to career.json on disk ---
 const careerByName = new Map();
+const CAREER_FILE = process.env.CAREER_FILE ? new URL(process.env.CAREER_FILE, import.meta.url) : new URL('./career.json', import.meta.url);
+try { const saved = JSON.parse(readFileSync(CAREER_FILE, 'utf8')); for (const [k,v] of Object.entries(saved||{})) if (v && typeof v==='object') careerByName.set(k, {matches:v.matches||0,kills:v.kills||0,deaths:v.deaths||0,bestKills:v.bestKills||0}); } catch(e) { /* first boot: no file yet */ }
+let careerSaveTimer=null;
+function scheduleCareerSave(){ if(careerSaveTimer) return; careerSaveTimer=setTimeout(()=>{ careerSaveTimer=null; try{ writeFile(CAREER_FILE, JSON.stringify(Object.fromEntries(careerByName)), ()=>{}); }catch(e){} }, 400); }
 function careerKey(name){ return String(name||'').trim().toUpperCase().slice(0,16); }
 function careerOf(name){ const k=careerKey(name); let c=careerByName.get(k); if(!c){ c={matches:0,kills:0,deaths:0,bestKills:0}; careerByName.set(k,c);} return c; }
 function careerPub(name){ const c=careerOf(name); return {...c, level:1+Math.floor(c.kills/25)}; }
 function creditKill(shooter, victim){
   if(!shooter || shooter.bot) return;
-  const c=careerOf(shooter.name); c.kills++; c.bestKills=Math.max(c.bestKills, shooter.kills||0);
-  if(victim && !victim.bot){ const vc=careerOf(victim.name); vc.deaths++; }
+  const c=careerOf(shooter.name); c.kills++; scheduleCareerSave(); c.bestKills=Math.max(c.bestKills, shooter.kills||0);
+  if(victim && !victim.bot){ const vc=careerOf(victim.name); vc.deaths++; scheduleCareerSave(); }
 }
-function creditMatch(p){ if(p && !p.bot){ careerOf(p.name).matches++; } }
+function creditMatch(p){ if(p && !p.bot){ careerOf(p.name).matches++; scheduleCareerSave(); } }
 const http = createServer((req, res) => {
   if (req.url.startsWith('/career')) { const u=new URL(req.url,'http://x'); const n=u.searchParams.get('name')||''; res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({name:careerKey(n), ...careerPub(n)})); }
-  if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, service:'klunker-authoritative-v10', rooms:rooms.size, players:[...rooms.values()].reduce((a,r)=>a+r.players.size,0)})); }
+  if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, service:'klunker-authoritative-v11', rooms:rooms.size, players:[...rooms.values()].reduce((a,r)=>a+r.players.size,0)})); }
   res.writeHead(200, {'content-type':'text/plain'}); res.end('klunker.io authoritative server v8 — connect via Socket.IO client (server-simulated bots fill every room)');
 });
 const io = new Server(http, { cors: { origin: ORIGIN, methods: ['GET','POST'] }, transports: ['websocket','polling'] });
