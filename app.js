@@ -3,7 +3,7 @@ import * as THREE from 'three';
 // ---------- Klunker engine: pooled FX, instanced map, deterministic controller ----------
 const canvas=document.getElementById('c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
-const SETTINGS=(()=>{ try{ return Object.assign({sens:0.0022,fov:90,dpr:1.75,shadows:true,invertY:false,map:'depot',server:'',skin:'neon',name:'',mode:'ffa',class:'assault'}, JSON.parse(localStorage.getItem('klunker.settings')||'{}')); }catch(e){ return {sens:0.0022,fov:90,dpr:1.75,shadows:true,invertY:false,map:'depot',server:'',skin:'neon',name:'',mode:'ffa',class:'assault'}; } })();
+const SETTINGS=(()=>{ try{ return Object.assign({sens:0.0022,fov:90,dpr:1.25,shadows:true,invertY:false,map:'depot',server:'',skin:'neon',name:'',mode:'ffa',class:'assault'}, JSON.parse(localStorage.getItem('klunker.settings')||'{}')); }catch(e){ return {sens:0.0022,fov:90,dpr:1.25,shadows:true,invertY:false,map:'depot',server:'',skin:'neon',name:'',mode:'ffa',class:'assault'}; } })();
 function saveSettings(){ try{ localStorage.setItem('klunker.settings', JSON.stringify(SETTINGS)); }catch(e){} }
 const SKINS={
   neon:{label:'Neon Ops', suit:0x3b82f6, accent:0x7CFF6B},
@@ -51,7 +51,7 @@ function renderCareer(){
   const el=document.getElementById('careerLine'); if(!el) return;
   el.textContent=`Career · Lv ${careerLevel()} · ${CAREER.matches} matches · ${CAREER.kills} kills · ${CAREER.deaths} deaths · best match ${CAREER.bestKills} kills`;
 }
-let maxDPR=SETTINGS.dpr||1.75;
+let maxDPR=Math.min(SETTINGS.dpr||1.25,1.5);
 renderer.setPixelRatio(Math.min(devicePixelRatio,maxDPR));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -1169,9 +1169,10 @@ function animate(){
   fpsFrames++; fpsTime+=rawDt;
   if(fpsTime>=.5){ fpsShown=Math.round(fpsFrames/fpsTime); fpsFrames=0; fpsTime=0;
     fpsEl.textContent=`${fpsShown} FPS`;
-    const pr=renderer.getPixelRatio();
-    if(fpsShown<45&&pr>1){ renderer.setPixelRatio(Math.max(1,pr-.25)); }
-    else if(fpsShown>58&&pr<Math.min(devicePixelRatio,maxDPR)){ renderer.setPixelRatio(Math.min(Math.min(devicePixelRatio,maxDPR),pr+.25)); }
+    const pr=renderer.getPixelRatio(); const cap=Math.min(devicePixelRatio,maxDPR);
+    if(fpsShown<40&&pr>0.75){ renderer.setPixelRatio(Math.max(0.75,pr-.5)); }
+    else if(fpsShown<50&&pr>0.75){ renderer.setPixelRatio(Math.max(0.75,pr-.25)); }
+    else if(fpsShown>59&&pr<cap){ renderer.setPixelRatio(Math.min(cap,pr+.15)); }
   }
   const now=performance.now();
   // respawns
