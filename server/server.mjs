@@ -1,4 +1,4 @@
-// klunker.io authoritative server v8: the SERVER decides hits and simulates bots.
+// klunker.io authoritative server v10: the SERVER decides hits and simulates bots.
 // Client sends only: inputs (move/yaw/pitch/weapon/crouch) and shot rays (origin+dir+weapon+map).
 // Server raycasts the ray against the exported map AABBs and victim spheres (head/body),
 // applies server-owned HP/damage, rate-limits per weapon, clamps speed (anti-teleport),
@@ -25,8 +25,21 @@ const CLASSES = {
 const CLASS_KEYS = Object.keys(CLASSES);
 function classKeyOf(k){ return CLASSES[k]?k:'assault'; }
 function maxHpOf(p){ return (p && CLASSES[p.classKey]) ? CLASSES[p.classKey].hp : 100; }
+
+// --- server-side career (v10): keyed by normalized callsign, in-memory (lost on restart; no DB on free tier) ---
+const careerByName = new Map();
+function careerKey(name){ return String(name||'').trim().toUpperCase().slice(0,16); }
+function careerOf(name){ const k=careerKey(name); let c=careerByName.get(k); if(!c){ c={matches:0,kills:0,deaths:0,bestKills:0}; careerByName.set(k,c);} return c; }
+function careerPub(name){ const c=careerOf(name); return {...c, level:1+Math.floor(c.kills/25)}; }
+function creditKill(shooter, victim){
+  if(!shooter || shooter.bot) return;
+  const c=careerOf(shooter.name); c.kills++; c.bestKills=Math.max(c.bestKills, shooter.kills||0);
+  if(victim && !victim.bot){ const vc=careerOf(victim.name); vc.deaths++; }
+}
+function creditMatch(p){ if(p && !p.bot){ careerOf(p.name).matches++; } }
 const http = createServer((req, res) => {
-  if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, service:'klunker-authoritative-v9', rooms:rooms.size, players:[...rooms.values()].reduce((a,r)=>a+r.players.size,0)})); }
+  if (req.url.startsWith('/career')) { const u=new URL(req.url,'http://x'); const n=u.searchParams.get('name')||''; res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({name:careerKey(n), ...careerPub(n)})); }
+  if (req.url === '/health') { res.writeHead(200, {'content-type':'application/json'}); return res.end(JSON.stringify({ok:true, service:'klunker-authoritative-v10', rooms:rooms.size, players:[...rooms.values()].reduce((a,r)=>a+r.players.size,0)})); }
   res.writeHead(200, {'content-type':'text/plain'}); res.end('klunker.io authoritative server v8 — connect via Socket.IO client (server-simulated bots fill every room)');
 });
 const io = new Server(http, { cors: { origin: ORIGIN, methods: ['GET','POST'] }, transports: ['websocket','polling'] });
@@ -38,7 +51,7 @@ function balanceTeam(r, excludeId){
   return c[0]<=c[1]?0:1;
 }
 const SKIN_KEYS=['neon','ember','violet','ghost'];
-function pub(p){ return {id:p.id,name:p.name,bot:!!p.bot,skin:p.skin||null,team:(p.team===0||p.team===1)?p.team:null,streak:p.streak||0,class:p.classKey||'assault',maxHp:maxHpOf(p),mode:p._roomMode||undefined,x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,hp:p.hp,alive:p.alive,wi:p.wi,cr:p.cr,kills:p.kills,deaths:p.deaths}; }
+function pub(p){ const _career = p.bot?null:careerPub(p.name); return {career:_career, id:p.id,name:p.name,bot:!!p.bot,skin:p.skin||null,team:(p.team===0||p.team===1)?p.team:null,streak:p.streak||0,class:p.classKey||'assault',maxHp:maxHpOf(p),mode:p._roomMode||undefined,x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,hp:p.hp,alive:p.alive,wi:p.wi,cr:p.cr,kills:p.kills,deaths:p.deaths}; }
 function pickSpawn(r, self){
   let spawns = (MAPS[r.map]||MAPS.depot).spawns;
   const team = self ? self.team : null;
@@ -138,7 +151,7 @@ function applyRay(r, shooter, o, d, W, now){
     const dmg = Math.max(1, Math.round(W.dmg * (head?2.1:1) * fall));
     victim.hp -= dmg; victim.lastHurtAt = now;
     result = {hit:true, kill:victim.hp<=0, dmg, head, victimId:victim.id};
-    if (victim.hp<=0){ victim.alive=false; victim.deaths++; shooter.kills++; shooter.streak=(shooter.streak||0)+1; victim.streak=0; victim.respawnAt = now+2000; result.streak=shooter.streak; }
+    if (victim.hp<=0){ victim.alive=false; victim.deaths++; shooter.kills++; creditKill(shooter, victim); shooter.streak=(shooter.streak||0)+1; victim.streak=0; victim.respawnAt = now+2000; result.streak=shooter.streak; }
     return {result, victim, head, dmg, bestT, wallT, point, dir:d};
   }
   return {result, victim:null, head:false, dmg:0, bestT:wallT, wallT, point, dir:d};
@@ -254,7 +267,7 @@ io.on('connection', (socket) => {
       const team = r.mode==='teams' ? balanceTeam(r, null) : null;
       const sp = pickSpawn(r, {team});
       const ck=classKeyOf(classKey);
-      r.players.set(socket.id, {id:socket.id, name:String(name).slice(0,16), x:sp.x, y:sp.y, z:sp.z, yaw:Math.PI, pitch:0, hp:CLASSES[ck].hp, alive:true, wi:CLASSES[ck].weapon, classKey:ck, lastHurtAt:0, cr:false, kills:0, deaths:0, lastShot:0, lastInput:Date.now(), respawnAt:0, team, streak:0, skin:SKIN_KEYS.includes(skin)?skin:'neon'});
+      creditMatch({name:String(name), bot:false}); r.players.set(socket.id, {id:socket.id, name:String(name).slice(0,16), x:sp.x, y:sp.y, z:sp.z, yaw:Math.PI, pitch:0, hp:CLASSES[ck].hp, alive:true, wi:CLASSES[ck].weapon, classKey:ck, lastHurtAt:0, cr:false, kills:0, deaths:0, lastShot:0, lastInput:Date.now(), respawnAt:0, team, streak:0, skin:SKIN_KEYS.includes(skin)?skin:'neon'});
     } else { prev.name = String(name).slice(0,16); if(SKIN_KEYS.includes(skin)) prev.skin=skin; if(CLASSES[classKey]){ prev.classKey=classKey; prev.wi=CLASSES[classKey].weapon; prev.hp=Math.min(maxHpOf(prev), Math.max(prev.hp, CLASSES[classKey].hp)); } if(r.mode==='teams' && prev.team==null) prev.team=balanceTeam(r, prev.id); if(r.mode==='ffa') prev.team=null; }
     ensureBots(r);
     socket.join(code);
